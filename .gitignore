@@ -1,0 +1,48 @@
+# Java / Maven
+**/target/
+*.class
+*.jar
+*.war
+!.mvn/wrapper/maven-wrapper.jar
+!**/.mvn/wrapper/maven-wrapper.jar
+
+# Node.js / Next.js
+**/node_modules/
+**/.next/
+**/out/
+**/.turbo/
+**/coverage/
+*.tsbuildinfo
+next-env.d.ts
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.project
+.classpath
+.settings/
+
+# Sistema operativo
+.DS_Store
+Thumbs.db
+
+# Variables de entorno y configuraciones privadas
+.env
+.env.*
+!.env.example
+!.env.*.example
+application-local.properties
+application-local.yml
+application-local.yaml
+
+# Logs y archivos temporales
+*.log
+*.tmp
+*.swp
+
+# Backups y archivos comprimidos
+*.dump
+*.backup
+*.sql.gz
+/*.zip
