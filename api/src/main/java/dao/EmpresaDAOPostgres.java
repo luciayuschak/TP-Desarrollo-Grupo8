@@ -1,21 +1,25 @@
 package dao;
 
-import jakarta.persistence.EntityManager;
-import org.springframework.stereotype.Repository;
-import org.springframework.transaction.annotation.Transactional;
 import domain.Empresa;
 import java.util.Optional;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.stereotype.Repository;
 
 @Repository
-@Transactional(readOnly = true)
 public class EmpresaDAOPostgres implements EmpresaDAO {
-    private final EntityManager em;
+    private final NamedParameterJdbcTemplate jdbc;
 
-    public EmpresaDAOPostgres(EntityManager em) { this.em = em; }
+    public EmpresaDAOPostgres(NamedParameterJdbcTemplate jdbc) {
+        this.jdbc = jdbc;
+    }
 
     @Override
     public Optional<Empresa> buscarPorId(Long id) {
-        if (id == null) return Optional.empty();
-        return Optional.ofNullable(em.find(EmpresaRegistro.class, id)).map(EmpresaRegistro::dominio);
+        return jdbc.query("""
+                SELECT id_empresa, nombre FROM empresa WHERE id_empresa = :id
+                """, new MapSqlParameterSource("id", id),
+                (rs, fila) -> new Empresa(rs.getLong("id_empresa"), rs.getString("nombre")))
+                .stream().findFirst();
     }
 }

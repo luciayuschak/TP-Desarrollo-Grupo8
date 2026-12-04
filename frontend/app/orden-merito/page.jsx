@@ -1,5 +1,7 @@
 'use client';
 
+import { fetchConsultor } from '../autenticacion';
+
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 
@@ -27,7 +29,7 @@ function fecha(valor) {
 }
 
 async function cargar(url, opciones) {
-  const respuesta = await fetch(url, { cache: 'no-store', ...opciones });
+  const respuesta = await fetchConsultor(url, { cache: 'no-store', ...opciones });
   const datos = await respuesta.json().catch(() => ({}));
   if (!respuesta.ok) throw new Error(datos.error || `Error (${respuesta.status}).`);
   return datos;

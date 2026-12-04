@@ -6,11 +6,8 @@ import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.stereotype.Repository;
-import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.annotation.Propagation;
 
 @Repository
-@Transactional(readOnly = true)
 public class BloqueCuestionarioDAOPostgres implements BloqueCuestionarioDAO {
     private final NamedParameterJdbcTemplate jdbc;
 
@@ -36,21 +33,25 @@ public class BloqueCuestionarioDAOPostgres implements BloqueCuestionarioDAO {
         for (var pregunta : preguntas.buscarPorBloques(bloques)) {
             pregunta.getBloque_cuestionario().agregarPreguntaPersistida(pregunta);
         }
+        int numeroEsperado = 1;
+        for (var bloque : bloques) {
+            if (bloque.getNumero_de_bloque() != numeroEsperado++ ||
+                    bloque.getPreguntas().size() != bloque.getCantidad_de_preguntas())
+                throw new IllegalStateException("La estructura guardada del cuestionario está incompleta.");
+        }
         return List.copyOf(bloques);
     }
 
     @Override
-    @Transactional(propagation = Propagation.MANDATORY)
     public long guardar(long idCuestionario, Bloque_cuestionario bloque) {
         var claveBloque = new GeneratedKeyHolder();
         jdbc.update("""
                 INSERT INTO bloque_cuestionario(id_cuestionario, numero_de_bloque,
                                                 cantidad_de_preguntas, completo)
-                VALUES (:cuestionario, :numero, :cantidad, :completo)
+                VALUES (:cuestionario, :numero, :cantidad, FALSE)
                 """, new MapSqlParameterSource("cuestionario", idCuestionario)
                 .addValue("numero", bloque.getNumero_de_bloque())
-                .addValue("cantidad", bloque.getCantidad_de_preguntas())
-                .addValue("completo", bloque.isCompleto()),
+                .addValue("cantidad", bloque.getCantidad_de_preguntas()),
                 claveBloque, new String[]{"id_bloque"});
         Number id = claveBloque.getKey();
         if (id == null) throw new IllegalStateException("No se pudo obtener el ID de bloque.");
@@ -58,12 +59,11 @@ public class BloqueCuestionarioDAOPostgres implements BloqueCuestionarioDAO {
     }
 
     @Override
-    @Transactional(propagation = Propagation.MANDATORY)
     public void cerrar(Bloque_cuestionario bloque) {
         int filas = jdbc.update("""
-                UPDATE bloque_cuestionario SET completo = :completo
+                UPDATE bloque_cuestionario SET completo = TRUE
                 WHERE id_bloque = :id AND completo = FALSE
-                """, new MapSqlParameterSource("id", bloque.getId_bloque()).addValue("completo", bloque.isCompleto()));
+                """, new MapSqlParameterSource("id", bloque.getId_bloque()));
         if (filas != 1) throw new IllegalStateException("El bloque ya estaba cerrado.");
     }
 }

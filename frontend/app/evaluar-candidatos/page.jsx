@@ -1,5 +1,7 @@
 'use client';
 
+import { fetchConsultor } from '../autenticacion';
+
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080';
@@ -9,7 +11,7 @@ const ordenar = lista => [...lista].sort((a, b) =>
   comparador.compare(a.apellido, b.apellido) || comparador.compare(a.nombre, b.nombre) || a.nroCandidato - b.nroCandidato);
 
 async function solicitar(ruta, opciones = {}) {
-  const respuesta = await fetch(`${BASE}${ruta}`, { cache: 'no-store', ...opciones });
+  const respuesta = await fetchConsultor(`${BASE}${ruta}`, { cache: 'no-store', ...opciones });
   if (!respuesta.ok) {
     const cuerpo = await respuesta.json().catch(() => ({}));
     throw new Error(cuerpo.error || `No se pudo completar la operacion (HTTP ${respuesta.status}).`);
@@ -178,7 +180,7 @@ export default function EvaluarCandidatos() {
           if (e.name !== 'SecurityError' && e.name !== 'NotAllowedError') throw e;
         }
       }
-      const respuesta = await fetch(`${BASE}/exportar`, {
+      const respuesta = await fetchConsultor(`${BASE}/exportar`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(confirmacion)
       });

@@ -51,9 +51,7 @@ class GestorDocumentoTest {
         var puesto = new Puesto(100, "Desarrollador Java", new Empresa(1L, "Empresa"));
         when(puestoDAO.buscar(eq(100), isNull(), isNull())).thenReturn(List.of(puesto));
         when(candidatoDAO.contarCandidatos(anyList())).thenReturn(Map.of(100, 4));
-        when(evaluacionDAO.contarCandidatosPorEstado(anyList())).thenReturn(List.of(
-                new domain.CantidadPorEstadoEvaluacion(100, 10L, Enum_estado_cuestionario.COMPLETO, 3),
-                new domain.CantidadPorEstadoEvaluacion(100, 20L, Enum_estado_cuestionario.EN_PROCESO, 1)));
+        when(evaluacionDAO.contarEvaluacionesCompletas(anyList())).thenReturn(Map.of(100, 1));
         when(evaluacionDAO.buscarPorPuesto(100)).thenReturn(List.of(
                 new Evaluacion(10L, "Primera"), new Evaluacion(20L, "Segunda")));
     }
@@ -179,13 +177,9 @@ class GestorDocumentoTest {
         when(resultadoDAO.buscarResultados(eq(100), anyList())).thenReturn(Map.of(
                 101L, List.of(resultado(101, 1, 6), resultado(101, 2, 7)),
                 102L, List.of(resultado(102, 1, 8), resultado(102, 2, 9))));
-        when(preguntaCuestionarioDAO.buscarMaximosPorPregunta(anyList())).thenReturn(
-                java.util.stream.LongStream.of(101L, 102L).boxed().flatMap(id -> java.util.stream.Stream.of(
-                        new domain.MaximoPreguntaCuestionario(id, 1L, 11L, 1L, java.math.BigDecimal.valueOf(8)),
-                        new domain.MaximoPreguntaCuestionario(id, 1L, 11L, 2L, java.math.BigDecimal.valueOf(8)),
-                        new domain.MaximoPreguntaCuestionario(id, 2L, 21L, 3L, java.math.BigDecimal.valueOf(9)),
-                        new domain.MaximoPreguntaCuestionario(id, 2L, 21L, 4L, java.math.BigDecimal.valueOf(9))))
-                        .toList());
+        when(preguntaCuestionarioDAO.buscarMaximosPorCompetencia(anyList())).thenReturn(Map.of(
+                101L, Map.of(1L, 8.0, 2L, 9.0),
+                102L, Map.of(1L, 8.0, 2L, 9.0)));
         var reporte = gestor.emitirOrdenMerito(new SolicitudMeritoDTO(100, false, List.of(10L)));
         assertEquals(17.0, reporte.candidatos().get(0).puntajeObtenido());
         assertEquals(17.0, reporte.candidatos().get(0).puntajeMaximo());

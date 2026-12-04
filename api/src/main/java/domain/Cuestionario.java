@@ -27,13 +27,7 @@ public class Cuestionario {
     private List<Resultado_por_competencia> resultados = new ArrayList<>();
 
     public Cuestionario() {}
-    public Cuestionario(Evaluacion evaluacion, Candidato candidato, String hashClave,
-                        int maxActivo, int maxProceso, int maxAccesos) {
-        if (maxActivo < 1 || maxProceso < 1 || maxAccesos < 1)
-            throw new IllegalArgumentException("Los límites del cuestionario deben ser positivos.");
-        this.tiempo_max_activo_segundos = maxActivo;
-        this.tiempo_max_segundos = maxProceso;
-        this.cantidad_accesos_max = maxAccesos;
+    public Cuestionario(Evaluacion evaluacion, Candidato candidato, String hashClave) {
         this.evaluacion = evaluacion;
         this.candidato = candidato;
         this.hash_clave_ingreso = hashClave;
@@ -81,10 +75,6 @@ public class Cuestionario {
     public int getTiempo_max_segundos() { return tiempo_max_segundos; }
     public int getTiempo_max_activo_segundos() { return tiempo_max_activo_segundos; }
     public int getCantidad_accesos_max() { return cantidad_accesos_max; }
-
-    public static List<Enum_estado_cuestionario> estadosPendientes() {
-        return List.of(Enum_estado_cuestionario.ACTIVO, Enum_estado_cuestionario.EN_PROCESO);
-    }
 
     public void registrarAcceso(LocalDateTime fecha) {
         if (estado_cuestionario != Enum_estado_cuestionario.ACTIVO &&

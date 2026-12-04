@@ -1,21 +1,27 @@
 package dao;
 
-import jakarta.persistence.EntityManager;
-import org.springframework.stereotype.Repository;
-import org.springframework.transaction.annotation.Transactional;
 import domain.Item_respuesta;
 import java.util.List;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.stereotype.Repository;
 
 @Repository
-@Transactional(readOnly = true)
 public class ItemRespuestaDAOPostgres implements ItemRespuestaDAO {
-    private final EntityManager em;
+    private final NamedParameterJdbcTemplate jdbc;
 
-    public ItemRespuestaDAOPostgres(EntityManager em) { this.em = em; }
+    public ItemRespuestaDAOPostgres(NamedParameterJdbcTemplate jdbc) {
+        this.jdbc = jdbc;
+    }
 
     @Override
     public List<Item_respuesta> buscarPorTipo(Long idTipoRespuesta) {
-        return em.createQuery("from ItemRespuestaRegistro i where i.tipo.id = :id order by i.orden, i.id", ItemRespuestaRegistro.class)
-                .setParameter("id", idTipoRespuesta).getResultList().stream().map(ItemRespuestaRegistro::dominio).toList();
+        return jdbc.query("""
+                SELECT id_item_respuesta, orden, descripcion FROM item_respuesta
+                WHERE id_tipo_respuesta = :idTipoRespuesta
+                ORDER BY orden, id_item_respuesta
+                """, new MapSqlParameterSource("idTipoRespuesta", idTipoRespuesta),
+                (rs, i) -> new Item_respuesta(rs.getLong("id_item_respuesta"),
+                        rs.getInt("orden"), rs.getString("descripcion")));
     }
 }

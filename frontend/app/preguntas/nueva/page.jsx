@@ -1,5 +1,7 @@
 'use client';
 
+import { fetchConsultor } from '../../autenticacion';
+
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -7,7 +9,7 @@ import Link from 'next/link';
 const URL_API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080';
 
 async function solicitar(ruta, opciones) {
-  const respuesta = await fetch(`${URL_API}${ruta}`, { cache: 'no-store', ...opciones });
+  const respuesta = await fetchConsultor(`${URL_API}${ruta}`, { cache: 'no-store', ...opciones });
   const datos = await respuesta.json().catch(() => ({}));
   if (!respuesta.ok) throw new Error(datos.error || `Error del servidor (${respuesta.status}).`);
   return datos;

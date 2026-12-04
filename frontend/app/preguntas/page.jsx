@@ -1,12 +1,14 @@
 'use client';
 
+import { fetchConsultor } from '../autenticacion';
+
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 
 const URL_API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080';
 
 async function cargar(url) {
-  const respuesta = await fetch(url, { cache: 'no-store' });
+  const respuesta = await fetchConsultor(url, { cache: 'no-store' });
   const datos = await respuesta.json().catch(() => ({}));
   if (!respuesta.ok) throw new Error(datos.error || `Error del servidor (${respuesta.status}).`);
   return datos;

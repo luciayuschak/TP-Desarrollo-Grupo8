@@ -17,15 +17,24 @@ import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.stereotype.Repository;
-import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.annotation.Propagation;
+import org.springframework.beans.factory.annotation.Value;
 
 @Repository
-@Transactional(propagation = Propagation.MANDATORY)
 public class CuestionarioDAOPostgres implements CuestionarioDAO {
     private final NamedParameterJdbcTemplate jdbc;
-    public CuestionarioDAOPostgres(NamedParameterJdbcTemplate jdbc) {
+    private final int maximoActivo;
+    private final int maximoProceso;
+    private final int maximoAccesos;
+    public CuestionarioDAOPostgres(NamedParameterJdbcTemplate jdbc,
+            @Value("${cuestionario.tiempo-activo-segundos:604800}") int maximoActivo,
+            @Value("${cuestionario.tiempo-en-proceso-segundos:7200}") int maximoProceso,
+            @Value("${cuestionario.accesos-maximos:5}") int maximoAccesos) {
+        if (maximoActivo < 1 || maximoProceso < 1 || maximoAccesos < 1)
+            throw new IllegalArgumentException("Los límites del cuestionario deben ser positivos.");
         this.jdbc = jdbc;
+        this.maximoActivo = maximoActivo;
+        this.maximoProceso = maximoProceso;
+        this.maximoAccesos = maximoAccesos;
     }
 
     private static final String DATOS = """
@@ -68,16 +77,14 @@ public class CuestionarioDAOPostgres implements CuestionarioDAO {
     }
 
     @Override
-    public Cuestionario buscarPorDocumento(String tipoDocumento, String documento, java.util.List<Enum_estado_cuestionario> estados) {
-        if (estados.isEmpty()) return null;
+    public Cuestionario buscarPorDocumento(String tipoDocumento, String documento) {
         var consulta = DATOS + """
                 WHERE u.tipo_documento = :tipo AND u.documento = :documento
-                  AND q.estado_cuestionario IN (:estados)
+                  AND q.estado_cuestionario IN ('ACTIVO', 'EN_PROCESO')
                 FOR UPDATE OF q
                 """;
         var encontrados = jdbc.query(consulta,
-                new MapSqlParameterSource("tipo", tipoDocumento).addValue("documento", documento)
-                        .addValue("estados", estados.stream().map(Enum::name).toList()),
+                new MapSqlParameterSource("tipo", tipoDocumento).addValue("documento", documento),
                 (rs, fila) -> cuestionario(rs));
         return encontrados.isEmpty() ? null : encontrados.getFirst();
     }
@@ -114,17 +121,14 @@ public class CuestionarioDAOPostgres implements CuestionarioDAO {
                 INSERT INTO cuestionario(id_evaluacion, nro_candidato, estado_cuestionario,
                                          fecha_activacion, hash_clave_ingreso, cantidad_accesos,
                                          tiempo_max_activo_segundos, tiempo_max_segundos, cantidad_accesos_max)
-                VALUES (:evaluacion, :candidato, :estado, :fecha, :hash, :cantidad,
+                VALUES (:evaluacion, :candidato, 'ACTIVO', :fecha, :hash, 0,
                         :activo, :proceso, :accesos)
                 """, new MapSqlParameterSource("evaluacion", cuestionario.getEvaluacion().getId_evaluacion())
                 .addValue("candidato", cuestionario.getCandidato().getNro_candidato())
                 .addValue("fecha", cuestionario.getFecha_activacion())
                 .addValue("hash", cuestionario.getHash_clave_ingreso())
-                .addValue("estado", cuestionario.getEstado_cuestionario().name())
-                .addValue("cantidad", cuestionario.getCantidad_accesos())
-                .addValue("activo", cuestionario.getTiempo_max_activo_segundos())
-                .addValue("proceso", cuestionario.getTiempo_max_segundos())
-                .addValue("accesos", cuestionario.getCantidad_accesos_max()),
+                .addValue("activo", maximoActivo).addValue("proceso", maximoProceso)
+                .addValue("accesos", maximoAccesos),
                 claveCuestionario, new String[]{"id_cuestionario"});
         Number id = claveCuestionario.getKey();
         if (id == null) throw new IllegalStateException("No se pudo obtener el ID de cuestionario.");

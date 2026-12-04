@@ -20,7 +20,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class AltaPreguntaTest {
     private static class DaoSimulado implements PreguntaDAO, CompetenciaDAO, FactorDAO, TipoRespuestaDAO, ItemRespuestaDAO {
-        @Override public List<Pregunta> buscarPreguntasActivasDelPuesto(Integer codigo) { return List.of(); }
+        @Override public List<Pregunta> buscarPreguntasEvaluables(Integer codigo) { return List.of(); }
         int altas;
         int guardadosPonderaciones;
         boolean existeNombre;

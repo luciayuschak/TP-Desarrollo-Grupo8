@@ -1,38 +1,39 @@
 package dao;
 
 import domain.Candidato;
-import jakarta.persistence.EntityManager;
-import org.springframework.transaction.annotation.Transactional;
-import domain.CantidadPorEstadoEvaluacion;
 import domain.Cuestionario;
 import domain.Enum_estado_cuestionario;
 import domain.Enum_tipo_documento;
 import domain.Evaluacion;
 import domain.Usuario;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.stereotype.Repository;
 
 @Repository
-@Transactional(readOnly = true)
 public class EvaluacionDAOPostgres implements EvaluacionDAO {
     private final NamedParameterJdbcTemplate jdbc;
 
-    private final EntityManager em;
-
-    public EvaluacionDAOPostgres(NamedParameterJdbcTemplate jdbc, EntityManager em) {
+    public EvaluacionDAOPostgres(NamedParameterJdbcTemplate jdbc) {
         this.jdbc = jdbc;
-        this.em = em;
     }
 
     @Override
     public List<Evaluacion> buscarPorPuesto(Integer codigoPuesto) {
-        return em.createQuery("from EvaluacionRegistro e where e.puesto.id = :puesto order by e.id", EvaluacionRegistro.class)
-                .setParameter("puesto", codigoPuesto).getResultList().stream().map(EvaluacionRegistro::resumen).toList();
+        return jdbc.query("""
+                SELECT id_evaluacion, nombre FROM evaluacion
+                WHERE codigo_puesto = :puesto ORDER BY id_evaluacion
+                """, new MapSqlParameterSource("puesto", codigoPuesto),
+                (rs, fila) -> new Evaluacion(rs.getLong("id_evaluacion"), rs.getString("nombre")));
     }
 
     @Override
@@ -86,33 +87,53 @@ public class EvaluacionDAOPostgres implements EvaluacionDAO {
     }
 
     @Override
-    public List<CantidadPorEstadoEvaluacion> contarCandidatosPorEstado(List<Integer> codigos) {
-        if (codigos.isEmpty()) return List.of();
-        return jdbc.query("""
-                SELECT ev.codigo_puesto, ev.id_evaluacion, q.estado_cuestionario, COUNT(*) AS cantidad
+    public Map<Integer, Integer> contarEvaluacionesCompletas(List<Integer> codigos) {
+        if (codigos.isEmpty()) return Map.of();
+         
+         
+        return aMapa(jdbc.query("""
+                SELECT ev.codigo_puesto, COUNT(*) AS cantidad
                 FROM evaluacion ev
-                JOIN evaluacion_candidato ec ON ec.id_evaluacion = ev.id_evaluacion
-                LEFT JOIN cuestionario q ON q.id_evaluacion = ec.id_evaluacion
-                                         AND q.nro_candidato = ec.nro_candidato
                 WHERE ev.codigo_puesto IN (:codigos)
-                GROUP BY ev.codigo_puesto, ev.id_evaluacion, q.estado_cuestionario
-                """, new MapSqlParameterSource("codigos", codigos), (rs, fila) -> {
-            String estado = rs.getString("estado_cuestionario");
-            return new CantidadPorEstadoEvaluacion(rs.getInt("codigo_puesto"), rs.getLong("id_evaluacion"),
-                    estado == null ? null : Enum_estado_cuestionario.valueOf(estado), rs.getInt("cantidad"));
-        });
+                  AND EXISTS (SELECT 1 FROM evaluacion_candidato ec
+                              WHERE ec.id_evaluacion = ev.id_evaluacion)
+                  AND NOT EXISTS (
+                      SELECT 1 FROM evaluacion_candidato ec
+                      LEFT JOIN cuestionario q ON q.id_evaluacion = ec.id_evaluacion
+                                              AND q.nro_candidato = ec.nro_candidato
+                      WHERE ec.id_evaluacion = ev.id_evaluacion
+                        AND (q.id_cuestionario IS NULL OR q.estado_cuestionario <> 'COMPLETO')
+                  )
+                GROUP BY ev.codigo_puesto
+                """, new MapSqlParameterSource("codigos", codigos),
+                (rs, fila) -> Map.entry(rs.getInt("codigo_puesto"), rs.getInt("cantidad"))));
+    }
+
+    private static Map<Integer, Integer> aMapa(List<Map.Entry<Integer, Integer>> filas) {
+        var mapa = new HashMap<Integer, Integer>();
+        for (var fila : filas) mapa.put(fila.getKey(), fila.getValue());
+        return mapa;
     }
 
     @Override
-    @Transactional
     public void guardar(Evaluacion evaluacion) {
-        var registro = new EvaluacionRegistro(evaluacion.getNombre(),
-                em.getReference(PuestoRegistro.class, evaluacion.getPuesto().getCodigo()));
+        var clave = new GeneratedKeyHolder();
+        jdbc.update("""
+                INSERT INTO evaluacion(codigo_puesto, nombre)
+                VALUES (:puesto, :nombre)
+                """, new MapSqlParameterSource("puesto", evaluacion.getPuesto().getCodigo())
+                .addValue("nombre", evaluacion.getNombre()), clave, new String[]{"id_evaluacion"});
+        Number id = clave.getKey();
+        if (id == null) throw new IllegalStateException("No se pudo obtener el ID de evaluación.");
+        evaluacion.setId_evaluacion(id.longValue());
+
         for (Candidato candidato : evaluacion.getCandidatos()) {
-            registro.agregarCandidato(em.getReference(CandidatoRegistro.class, candidato.getNro_candidato()));
+            int numero = candidato.getNro_candidato();
+            jdbc.update("""
+                    INSERT INTO evaluacion_candidato(id_evaluacion, nro_candidato)
+                    VALUES (:evaluacion, :candidato)
+                    """, new MapSqlParameterSource("evaluacion", evaluacion.getId_evaluacion())
+                    .addValue("candidato", numero));
         }
-        em.persist(registro);
-        em.flush();
-        evaluacion.setId_evaluacion(registro.getId());
     }
 }

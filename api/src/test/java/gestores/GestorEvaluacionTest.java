@@ -51,14 +51,10 @@ class GestorEvaluacionTest {
                 Enum_tipo_documento.DNI));
     }
     private static Pregunta pregunta(long id, long factorId, Competencia comp) {
-        var si = new domain.Item_respuesta(1L, 1, "SI");
-        var no = new domain.Item_respuesta(2L, 2, "NO");
+        var p = new Pregunta(id, "PREGUNTA " + id, new Factor(factorId, "FACTOR " + factorId, comp));
         double maximo = id == 3 ? 6.0 : 8.0;
-        var p = new Pregunta("P" + id, "PREGUNTA " + id, null,
-                new Factor(factorId, "FACTOR " + factorId, comp),
-                new domain.Tipo_respuesta(1L, "SI/NO", List.of(si, no)), List.of(
-                new domain.Ponderacion_respuesta(si, maximo), new domain.Ponderacion_respuesta(no, 10.0 - maximo)));
-        p.setId_pregunta(id);
+        p.agregarPonderacion(new domain.Ponderacion_respuesta(new domain.Item_respuesta(1L, 1, "SI"), maximo));
+        p.agregarPonderacion(new domain.Ponderacion_respuesta(new domain.Item_respuesta(2L, 2, "NO"), 10.0 - maximo));
         return p;
     }
     private CandidatoEvaluacionDTO dto(Candidato c, String clave) {
@@ -80,14 +76,14 @@ class GestorEvaluacionTest {
         cuestionarioDAO = mock(CuestionarioDAO.class);
         bloqueDAO = mock(BloqueCuestionarioDAO.class);
         preguntaCuestionarioDAO = mock(PreguntaPorCuestionarioDAO.class);
-        gestor = new GestorEvaluacion(evaluaciones, puestos, candidatoDAO, caracteristicaDAO, preguntaDAO, cuestionarioDAO, bloqueDAO, preguntaCuestionarioDAO, 3, 604800, 7200, 5);
+        gestor = new GestorEvaluacion(evaluaciones, puestos, candidatoDAO, caracteristicaDAO, preguntaDAO, cuestionarioDAO, bloqueDAO, preguntaCuestionarioDAO, 3);
         when(puestos.buscar(eq(100), isNull(), isNull())).thenReturn(List.of(puesto));
         when(candidatoDAO.buscarPorNumeros(anyList())).thenReturn(List.of(ana, bruno));
         when(candidatoDAO.bloquearYBuscarCandidatos(anyList())).thenReturn(List.of(ana, bruno));
-        when(candidatoDAO.buscarConCuestionarioEnEstados(anyList(), anyList())).thenReturn(List.of());
+        when(candidatoDAO.buscarConCuestionarioPendiente(anyList())).thenReturn(List.of());
         when(caracteristicaDAO.buscarCaracteristicas(eq(100))).thenReturn(List.of(
                 new Caracteristica_puesto(java, 60.0), new Caracteristica_puesto(equipo, 50.0)));
-        when(preguntaDAO.buscarPreguntasActivasDelPuesto(eq(100))).thenReturn(List.of(
+        when(preguntaDAO.buscarPreguntasEvaluables(eq(100))).thenReturn(List.of(
                 pregunta(1, 101, java), pregunta(2, 101, java), pregunta(3, 101, java),
                 pregunta(4, 102, java), pregunta(5, 102, java),
                 pregunta(6, 103, equipo), pregunta(7, 103, equipo)));
@@ -108,7 +104,7 @@ class GestorEvaluacionTest {
 
     @Test
     void noPrepararSiHayCandidatoPendiente() {
-        when(candidatoDAO.buscarConCuestionarioEnEstados(anyList(), anyList())).thenReturn(List.of(ana));
+        when(candidatoDAO.buscarConCuestionarioPendiente(anyList())).thenReturn(List.of(ana));
         var e = assertThrows(IllegalStateException.class,
                 () -> gestor.preparar(solicitud(null, null)));
         assertTrue(e.getMessage().contains("GARCÍA"));
@@ -122,7 +118,7 @@ class GestorEvaluacionTest {
 
     @Test
     void competenciaSinFactorDeDosPreguntasNoEsEvaluable() {
-        when(preguntaDAO.buscarPreguntasActivasDelPuesto(eq(100))).thenReturn(List.of(
+        when(preguntaDAO.buscarPreguntasEvaluables(eq(100))).thenReturn(List.of(
                 pregunta(1, 101, java), pregunta(2, 101, java), pregunta(3, 102, equipo)));
         var vista = gestor.obtenerPuesto(100);
         assertFalse(vista.competencias().stream().filter(c -> c.nombre().equals("EQUIPO"))
@@ -168,9 +164,6 @@ class GestorEvaluacionTest {
         assertEquals(2, cuestionarios.size());
         assertEquals("ACTIVO", cuestionarios.get(0).getEstado_cuestionario().name());
         assertEquals(0, cuestionarios.get(0).getCantidad_accesos());
-        assertEquals(604800, cuestionarios.get(0).getTiempo_max_activo_segundos());
-        assertEquals(7200, cuestionarios.get(0).getTiempo_max_segundos());
-        assertEquals(5, cuestionarios.get(0).getCantidad_accesos_max());
         assertTrue(cuestionarios.get(0).getHash_clave_ingreso().startsWith("PBKDF2WithHmacSHA256:"));
         assertFalse(cuestionarios.get(0).getHash_clave_ingreso().contains("A1234567"));
         assertNotEquals(cuestionarios.get(0).getHash_clave_ingreso(), cuestionarios.get(1).getHash_clave_ingreso());
@@ -202,7 +195,7 @@ class GestorEvaluacionTest {
 
     @Test
     void revalidaPendientesDuranteFinalizacion() {
-        when(candidatoDAO.buscarConCuestionarioEnEstados(anyList(), anyList())).thenReturn(List.of(bruno));
+        when(candidatoDAO.buscarConCuestionarioPendiente(anyList())).thenReturn(List.of(bruno));
         assertThrows(IllegalStateException.class,
                 () -> gestor.finalizar(solicitud("A1234567", "B1234567")));
         verify(evaluaciones, never()).guardar(any());

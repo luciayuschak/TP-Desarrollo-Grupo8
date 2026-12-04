@@ -1,8 +1,6 @@
 package dao;
 
 import domain.Competencia;
-import jakarta.persistence.EntityManager;
-import org.springframework.transaction.annotation.Transactional;
 import domain.Cuestionario;
 import domain.Resultado_por_competencia;
 import java.util.ArrayList;
@@ -14,22 +12,24 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 @Repository
-@Transactional(readOnly = true)
 public class ResultadoCompetenciaDAOPostgres implements ResultadoCompetenciaDAO {
     private final NamedParameterJdbcTemplate jdbc;
 
-    private final EntityManager em;
-
-    public ResultadoCompetenciaDAOPostgres(NamedParameterJdbcTemplate jdbc, EntityManager em) {
+    public ResultadoCompetenciaDAOPostgres(NamedParameterJdbcTemplate jdbc) {
         this.jdbc = jdbc;
-        this.em = em;
     }
 
     @Override
-    @Transactional
     public void guardarResultados(List<Resultado_por_competencia> resultados) {
-        for (var resultado : resultados) em.persist(new ResultadoCompetenciaRegistro(resultado));
-        em.flush();
+        for (var resultado : resultados) {
+            int filas = jdbc.update("""
+                    INSERT INTO resultado_por_competencia(id_cuestionario, id_competencia, puntaje_obtenido)
+                    VALUES (:cuestionario, :competencia, :puntaje)
+                    """, new MapSqlParameterSource("cuestionario", resultado.getCuestionario().getId())
+                    .addValue("competencia", resultado.getCompetencia().getId_competencia())
+                    .addValue("puntaje", resultado.getPuntaje_obtenido()));
+            if (filas != 1) throw new IllegalStateException("No se guardó el resultado de la competencia.");
+        }
     }
 
     @Override

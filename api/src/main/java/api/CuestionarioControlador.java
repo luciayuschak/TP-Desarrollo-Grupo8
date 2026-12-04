@@ -21,8 +21,8 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/cuestionario")
 @CrossOrigin(origins = "http://localhost:3000", allowCredentials = "true")
 public class CuestionarioControlador {
-    private static final String ID = "cu26_id_cuestionario";
-    private static final String ACCESO = "cu26_numero_acceso";
+    private static final String ID = SesionAutenticada.CUESTIONARIO;
+    private static final String ACCESO = SesionAutenticada.ACCESO;
     private final GestorCuestionario gestor;
 
     public CuestionarioControlador(GestorCuestionario gestor) {

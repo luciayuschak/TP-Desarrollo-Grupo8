@@ -6,7 +6,6 @@ import domain.Factor;
 import domain.Item_respuesta;
 import domain.Ponderacion_respuesta;
 import domain.Pregunta;
-import domain.MaximoPreguntaCuestionario;
 import domain.Pregunta_por_cuestionario;
 import java.util.LinkedHashMap;
 import java.math.BigDecimal;
@@ -16,11 +15,8 @@ import java.util.Map;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
-import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.annotation.Propagation;
 
 @Repository
-@Transactional(readOnly = true)
 public class PreguntaPorCuestionarioDAOPostgres implements PreguntaPorCuestionarioDAO {
     private final NamedParameterJdbcTemplate jdbc;
 
@@ -81,7 +77,6 @@ public class PreguntaPorCuestionarioDAOPostgres implements PreguntaPorCuestionar
     }
 
     @Override
-    @Transactional(propagation = Propagation.MANDATORY)
     public void guardar(long idBloque, Pregunta_por_cuestionario pregunta) {
         Pregunta original = pregunta.getPregunta();
         var clave = new GeneratedKeyHolder();
@@ -89,11 +84,10 @@ public class PreguntaPorCuestionarioDAOPostgres implements PreguntaPorCuestionar
                 INSERT INTO pregunta_por_cuestionario(id_bloque, id_pregunta,
                     orden_en_bloque, completa, nombre_pregunta, pregunta_texto,
                     id_factor_snapshot, id_competencia_snapshot)
-                VALUES (:bloque, :pregunta, :orden, :completa, :nombre, :texto, :factor, :competencia)
+                VALUES (:bloque, :pregunta, :orden, FALSE, :nombre, :texto, :factor, :competencia)
                 """, new MapSqlParameterSource("bloque", idBloque)
                 .addValue("pregunta", original.getId_pregunta())
                 .addValue("orden", pregunta.getOrden_en_bloque())
-                .addValue("completa", pregunta.isCompleta())
                 .addValue("nombre", original.getNombrePregunta())
                 .addValue("texto", original.getPregunta())
                 .addValue("factor", original.getFactor().getId_factor())
@@ -116,37 +110,47 @@ public class PreguntaPorCuestionarioDAOPostgres implements PreguntaPorCuestionar
     }
 
     @Override
-    public List<MaximoPreguntaCuestionario> buscarMaximosPorPregunta(List<Long> idsCuestionario) {
-        if (idsCuestionario.isEmpty()) return List.of();
-        return jdbc.query("""
-                SELECT b.id_cuestionario, pq.id_competencia_snapshot AS competencia,
-                       pq.id_factor_snapshot AS factor, pq.id_pregunta_cuestionario,
-                       MAX(o.ponderacion) AS maximo
-                FROM bloque_cuestionario b
-                JOIN pregunta_por_cuestionario pq ON pq.id_bloque = b.id_bloque
-                LEFT JOIN opcion_por_cuestionario o ON o.id_pregunta_cuestionario = pq.id_pregunta_cuestionario
-                WHERE b.id_cuestionario IN (:ids)
-                GROUP BY b.id_cuestionario, pq.id_competencia_snapshot,
-                         pq.id_factor_snapshot, pq.id_pregunta_cuestionario
-                """, new MapSqlParameterSource("ids", idsCuestionario), (rs, fila) ->
-                new MaximoPreguntaCuestionario(rs.getLong("id_cuestionario"),
-                        rs.getObject("competencia", Long.class), rs.getObject("factor", Long.class),
-                        rs.getLong("id_pregunta_cuestionario"), rs.getBigDecimal("maximo")));
+    public Map<Long, Map<Long, Double>> buscarMaximosPorCompetencia(List<Long> idsCuestionario) {
+        if (idsCuestionario.isEmpty()) return Map.of();
+        Map<Long, Map<Long, Double>> maximos = new LinkedHashMap<>();
+        jdbc.query("""
+                WITH por_pregunta AS (
+                    SELECT b.id_cuestionario, pq.id_competencia_snapshot AS competencia,
+                           pq.id_factor_snapshot AS factor, pq.id_pregunta_cuestionario,
+                           MAX(o.ponderacion) AS maximo
+                    FROM bloque_cuestionario b
+                    JOIN pregunta_por_cuestionario pq ON pq.id_bloque = b.id_bloque
+                    LEFT JOIN opcion_por_cuestionario o ON o.id_pregunta_cuestionario = pq.id_pregunta_cuestionario
+                    WHERE b.id_cuestionario IN (:ids)
+                    GROUP BY b.id_cuestionario, pq.id_competencia_snapshot,
+                             pq.id_factor_snapshot, pq.id_pregunta_cuestionario
+                ), por_factor AS (
+                    SELECT id_cuestionario, competencia, factor,
+                           CASE WHEN factor IS NOT NULL AND COUNT(*) = 2 AND COUNT(maximo) = 2
+                                THEN SUM(maximo) / 2 END AS maximo
+                    FROM por_pregunta GROUP BY id_cuestionario, competencia, factor
+                )
+                SELECT id_cuestionario, competencia, ROUND(AVG(maximo), 2) AS maximo
+                FROM por_factor GROUP BY id_cuestionario, competencia
+                HAVING competencia IS NOT NULL AND COUNT(*) = COUNT(maximo)
+                """, new MapSqlParameterSource("ids", idsCuestionario), rs -> {
+            maximos.computeIfAbsent(rs.getLong("id_cuestionario"), k -> new LinkedHashMap<>())
+                    .put(rs.getLong("competencia"), rs.getDouble("maximo"));
+        });
+        return maximos;
     }
 
     @Override
-    @Transactional(propagation = Propagation.MANDATORY)
     public void guardarRespuestas(Bloque_cuestionario bloque) {
         for (Pregunta_por_cuestionario pregunta : bloque.getPreguntas()) {
             int filas = jdbc.update("""
                     UPDATE pregunta_por_cuestionario
                     SET id_respuesta_seleccionada = :item,
-                        ponderacion_obtenida = :ponderacion, completa = :completa
+                        ponderacion_obtenida = :ponderacion, completa = TRUE
                     WHERE id_pregunta_cuestionario = :pregunta AND id_bloque = :bloque
                       AND completa = FALSE
                     """, new MapSqlParameterSource("item", pregunta.getRespuesta_seleccionada().getId_item_respuesta())
                     .addValue("ponderacion", pregunta.getPonderacion_obtenida())
-                    .addValue("completa", pregunta.isCompleta())
                     .addValue("pregunta", pregunta.getId_pregunta_cuestionario())
                     .addValue("bloque", bloque.getId_bloque()));
             if (filas != 1) throw new IllegalStateException("El bloque ya fue contestado o fue modificado.");
@@ -154,7 +158,6 @@ public class PreguntaPorCuestionarioDAOPostgres implements PreguntaPorCuestionar
     }
 
     @Override
-    @Transactional(propagation = Propagation.MANDATORY)
     public void guardarBorrador(Bloque_cuestionario bloque) {
         for (Pregunta_por_cuestionario pregunta : bloque.getPreguntas()) {
             int filas = jdbc.update("""

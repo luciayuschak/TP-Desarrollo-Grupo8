@@ -1,44 +1,59 @@
 package dao;
 
-import jakarta.persistence.EntityManager;
-import org.springframework.stereotype.Repository;
-import org.springframework.transaction.annotation.Transactional;
+import domain.Competencia;
 import domain.Factor;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.stereotype.Repository;
 
 @Repository
-@Transactional(readOnly = true)
 public class FactorDAOPostgres implements FactorDAO {
-    private final EntityManager em;
+    private final NamedParameterJdbcTemplate jdbc;
 
-    public FactorDAOPostgres(EntityManager em) { this.em = em; }
+    public FactorDAOPostgres(NamedParameterJdbcTemplate jdbc) {
+        this.jdbc = jdbc;
+    }
 
     @Override
     public List<String> listarNombresActivos(String competencia) {
-        String hql = "select distinct f.nombre from FactorRegistro f join f.competencia c where not c.eliminada and not f.eliminado";
-        if (competencia != null) hql += " and locate(lower(:competencia), lower(c.nombre)) > 0";
-        var consulta = em.createQuery(hql + " order by f.nombre", String.class);
-        if (competencia != null) consulta.setParameter("competencia", competencia);
-        return consulta.getResultList();
+        var parametros = new MapSqlParameterSource();
+        var sql = new StringBuilder("""
+                SELECT DISTINCT f.nombre FROM factor f
+                JOIN competencia c ON c.id_competencia = f.id_competencia
+                WHERE c.eliminada = FALSE AND f.eliminado = FALSE
+                """);
+        if (competencia != null) {
+            sql.append(" AND strpos(lower(c.nombre), lower(:competencia)) > 0");
+            parametros.addValue("competencia", competencia);
+        }
+        sql.append(" ORDER BY f.nombre");
+        return jdbc.queryForList(sql.toString(), parametros, String.class);
     }
 
     @Override
     public List<Factor> buscarPorCompetencia(Long idCompetencia) {
-        return em.createQuery("""
-                select f from FactorRegistro f join fetch f.competencia c
-                where not f.eliminado and not c.eliminada and c.id = :id
-                order by f.nombre, f.id
-                """, FactorRegistro.class).setParameter("id", idCompetencia)
-                .getResultList().stream().map(FactorRegistro::dominio).toList();
+        var parametros = new MapSqlParameterSource("idCompetencia", idCompetencia);
+        return jdbc.query("""
+                SELECT f.id_factor, f.nombre AS factor, c.id_competencia, c.nombre AS competencia
+                FROM factor f JOIN competencia c ON c.id_competencia = f.id_competencia
+                WHERE f.eliminado = FALSE AND c.eliminada = FALSE AND c.id_competencia = :idCompetencia
+                ORDER BY f.nombre, f.id_factor
+                """, parametros, (rs, i) -> new Factor(rs.getLong("id_factor"),
+                        rs.getString("factor"), new Competencia(
+                                rs.getLong("id_competencia"), rs.getString("competencia")) {}));
     }
 
     @Override
     public Optional<Factor> buscarPorId(Long idFactor) {
-        return em.createQuery("""
-                select f from FactorRegistro f join fetch f.competencia c
-                where not f.eliminado and not c.eliminada and f.id = :id
-                """, FactorRegistro.class).setParameter("id", idFactor)
-                .getResultList().stream().findFirst().map(FactorRegistro::dominio);
+        return jdbc.query("""
+                SELECT f.id_factor, f.nombre AS factor, c.id_competencia, c.nombre AS competencia
+                FROM factor f JOIN competencia c ON c.id_competencia = f.id_competencia
+                WHERE f.id_factor = :idFactor AND f.eliminado = FALSE AND c.eliminada = FALSE
+                """, new MapSqlParameterSource("idFactor", idFactor),
+                (rs, i) -> new Factor(rs.getLong("id_factor"), rs.getString("factor"),
+                        new Competencia(rs.getLong("id_competencia"), rs.getString("competencia")) {}))
+                .stream().findFirst();
     }
 }

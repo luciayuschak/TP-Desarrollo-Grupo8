@@ -54,15 +54,9 @@ public class GestorEvaluacion {
     private final BloqueCuestionarioDAO bloqueDAO;
     private final PreguntaPorCuestionarioDAO preguntaCuestionarioDAO;
     private final int preguntasPorBloque;
-    private final int maximoActivo;
-    private final int maximoProceso;
-    private final int maximoAccesos;
 
     public GestorEvaluacion(EvaluacionDAO evaluaciones, PuestoDAO puestos, CandidatoDAO candidatoDAO, CaracteristicaPuestoDAO caracteristicaDAO, PreguntaDAO preguntaDAO, CuestionarioDAO cuestionarioDAO, BloqueCuestionarioDAO bloqueDAO, PreguntaPorCuestionarioDAO preguntaCuestionarioDAO,
-                            @Value("${cuestionario.preguntas-por-bloque:5}") int preguntasPorBloque,
-                            @Value("${cuestionario.tiempo-activo-segundos:604800}") int maximoActivo,
-                            @Value("${cuestionario.tiempo-en-proceso-segundos:7200}") int maximoProceso,
-                            @Value("${cuestionario.accesos-maximos:5}") int maximoAccesos) {
+                            @Value("${cuestionario.preguntas-por-bloque:5}") int preguntasPorBloque) {
         if (preguntasPorBloque < 1) throw new IllegalArgumentException("El tamaño del bloque debe ser positivo.");
         this.evaluaciones = evaluaciones;
         this.puestos = puestos;
@@ -72,12 +66,7 @@ public class GestorEvaluacion {
         this.cuestionarioDAO = cuestionarioDAO;
         this.bloqueDAO = bloqueDAO;
         this.preguntaCuestionarioDAO = preguntaCuestionarioDAO;
-        if (maximoActivo < 1 || maximoProceso < 1 || maximoAccesos < 1)
-            throw new IllegalArgumentException("Los límites del cuestionario deben ser positivos.");
         this.preguntasPorBloque = preguntasPorBloque;
-        this.maximoActivo = maximoActivo;
-        this.maximoProceso = maximoProceso;
-        this.maximoAccesos = maximoAccesos;
     }
 
     public List<CandidatoEvaluacionDTO> buscarCandidatos(String apellido, String nombre, Integer numero) {
@@ -99,13 +88,8 @@ public class GestorEvaluacion {
 
     public PuestoEvaluacionDTO obtenerPuesto(Integer codigoPuesto) {
         var puesto = obtenerPuestoDominio(codigoPuesto);
-        var disponibles = preguntasEvaluables(codigoPuesto);
+        var disponibles = preguntaDAO.buscarPreguntasEvaluables(codigoPuesto);
         return representarPuesto(puesto, disponibles);
-    }
-
-    private List<Pregunta> preguntasEvaluables(Integer codigoPuesto) {
-        return preguntaDAO.buscarPreguntasActivasDelPuesto(codigoPuesto).stream()
-                .filter(Pregunta::esEvaluable).map(Pregunta::paraEvaluacion).toList();
     }
 
     private PuestoEvaluacionDTO representarPuesto(Puesto puesto, List<Pregunta> disponibles) {
@@ -164,7 +148,7 @@ public class GestorEvaluacion {
         comprobarCandidatos(numeros, candidatos);
         comprobarPendientes(numeros);
         Puesto puesto = obtenerPuestoDominio(solicitud.codigoPuesto());
-        List<Pregunta> disponibles = preguntasEvaluables(puesto.getCodigo());
+        List<Pregunta> disponibles = preguntaDAO.buscarPreguntasEvaluables(puesto.getCodigo());
         var vista = representarPuesto(puesto, disponibles);
         validarCompetencias(vista);
 
@@ -189,8 +173,7 @@ public class GestorEvaluacion {
         for (var candidato : candidatos) {
             evaluacion.agregarCandidato(candidato);
             var cuestionario = new Cuestionario(evaluacion, candidato,
-                    calcularHash(clavesPorCandidato.get(candidato.getNro_candidato())),
-                    maximoActivo, maximoProceso, maximoAccesos);
+                    calcularHash(clavesPorCandidato.get(candidato.getNro_candidato())));
             List<Pregunta> modelo = modeloComun.sortear(ALEATORIO);
             for (int inicio = 0; inicio < modelo.size(); inicio += preguntasPorBloque) {
                 var bloque = new Bloque_cuestionario(cuestionario, inicio / preguntasPorBloque + 1);
@@ -265,7 +248,7 @@ public class GestorEvaluacion {
     }
 
     private void comprobarPendientes(List<Integer> numeros) {
-        var pendientes = candidatoDAO.buscarConCuestionarioEnEstados(numeros, Cuestionario.estadosPendientes());
+        var pendientes = candidatoDAO.buscarConCuestionarioPendiente(numeros);
         if (!pendientes.isEmpty())
             throw new IllegalStateException("Ya poseen cuestionarios activos o en proceso: "
                     + pendientes.stream().map(c -> c.getUsuario().getApellido() + ", "

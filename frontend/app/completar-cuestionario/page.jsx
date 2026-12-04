@@ -1,8 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { cerrarSesion } from '../autenticacion';
 
 const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080';
 
@@ -18,6 +18,10 @@ async function solicitar(ruta, metodo = 'GET', cuerpo = null) {
   if (!respuesta.ok) {
     const error = new Error(datos.error || `Error del servidor (${respuesta.status}).`);
     error.codigo = respuesta.status;
+    if (ruta !== '/actual' && respuesta.status === 401) {
+      await cerrarSesion();
+      window.location.replace('/');
+    } else if (respuesta.status === 403) window.location.replace('/');
     throw error;
   }
   return datos;
@@ -49,9 +53,6 @@ export default function CompletarCuestionario() {
   const [procesando, setProcesando] = useState(false);
   const [error, setError] = useState('');
   const [estado, setEstado] = useState(null);
-  const [tipoDocumento, setTipoDocumento] = useState('DNI');
-  const [documento, setDocumento] = useState('');
-  const [clave, setClave] = useState('');
   const [respuestas, setRespuestas] = useState({});
   const [segundos, setSegundos] = useState(null);
 
@@ -66,10 +67,18 @@ export default function CompletarCuestionario() {
     let activo = true;
     solicitar('/actual')
       .then(datos => { if (activo) actualizarEstado(datos); })
-      .catch(e => { if (activo && e.codigo !== 401) setError(e.message); })
+      .catch(async e => {
+        if (!activo) return;
+        if (e.codigo === 401 || e.codigo === 403) {
+          if (e.codigo === 401) {
+            try { await cerrarSesion(); } catch (error) { setError(error.message); return; }
+          }
+          if (activo) router.replace('/');
+        } else setError(e.message);
+      })
       .finally(() => { if (activo) setCargando(false); });
     return () => { activo = false; };
-  }, []);
+  }, [router]);
 
   useEffect(() => {
     if (segundos == null || segundos <= 0 ||
@@ -87,17 +96,6 @@ export default function CompletarCuestionario() {
       .catch(e => { if (activo) setError(e.message); });
     return () => { activo = false; };
   }, [segundos, estado?.estado]);
-
-  async function ingresar(evento) {
-    evento.preventDefault();
-    setProcesando(true);
-    setError('');
-    try {
-      actualizarEstado(await solicitar('/autenticar', 'POST', { tipoDocumento, documento, clave }));
-      setClave('');
-    } catch (e) { setError(e.message); }
-    finally { setProcesando(false); }
-  }
 
   async function iniciar() {
     setProcesando(true);
@@ -166,34 +164,10 @@ export default function CompletarCuestionario() {
 
       {cargando && <section className="panel" role="status">Comprobando si tenés una sesión abierta…</section>}
 
-      {!cargando && !estado && (
-        <section className="panel">
-          <h2>Ingreso del candidato</h2>
-          <form onSubmit={ingresar}>
-            <div className="campos">
-              <label>Tipo de documento
-                <select value={tipoDocumento} onChange={e => setTipoDocumento(e.target.value)}>
-                  {['DNI', 'LE', 'LC', 'PP'].map(t => <option key={t} value={t}>{t}</option>)}
-                </select>
-              </label>
-              <label>Número de documento
-                <input type="text" inputMode="numeric" autoComplete="off" maxLength={30}
-                  required value={documento} onChange={e => setDocumento(e.target.value.toUpperCase())} />
-              </label>
-              <label>Clave de ingreso
-                <input type="password" maxLength={8} minLength={8} required
-                  autoComplete="off" value={clave} onChange={e => setClave(e.target.value.toUpperCase())} />
-              </label>
-            </div>
-            <div className="acciones">
-              <button type="submit" className="principal" disabled={procesando}>
-                {procesando ? 'Ingresando…' : 'Ingresar'}
-              </button>
-              <Link href="/" className="boton-enlace">Cancelar</Link>
-            </div>
-          </form>
-        </section>
-      )}
+      {!cargando && !estado && error && <section className="panel">
+        <button onClick={() => router.replace('/')}>Volver al ingreso</button>
+        <button onClick={() => window.location.reload()}>Reintentar</button>
+      </section>}
 
       {!cargando && estado && (
         <>

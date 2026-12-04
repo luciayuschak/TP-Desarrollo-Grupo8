@@ -70,13 +70,15 @@ public class GestorCuestionario {
                 || ingreso.clave() == null || ingreso.documento().isBlank()
                 || ingreso.documento().strip().length() > 30
                 || !ingreso.tipoDocumento().toUpperCase(Locale.ROOT).matches("DNI|LE|LC|PP"))
-            throw new IllegalArgumentException("Ingresá tipo y número de documento y clave de acceso.");
+            throw new SecurityException("Los datos ingresados no son válidos o no existe un cuestionario para el Candidato");
         String clave = ingreso.clave().strip().toUpperCase(Locale.ROOT);
-        if (!clave.matches("[A-Z0-9]{8}")) throw new SecurityException("Credenciales incorrectas o cuestionario no disponible.");
+        if (!clave.matches("[A-Z0-9]{8}")) throw new SecurityException("Los datos ingresados no son válidos o no existe un cuestionario para el Candidato");
         Cuestionario q = cuestionarios.buscarPorDocumento(
-                ingreso.tipoDocumento().toUpperCase(Locale.ROOT), ingreso.documento().strip(), Cuestionario.estadosPendientes());
-        if (q == null || !verificarClave(clave, q.getHash_clave_ingreso()))
-            throw new SecurityException("Credenciales incorrectas o cuestionario no disponible.");
+                ingreso.tipoDocumento().toUpperCase(Locale.ROOT), ingreso.documento().strip());
+        if (q == null || (q.getEstado_cuestionario() != Enum_estado_cuestionario.ACTIVO
+                && q.getEstado_cuestionario() != Enum_estado_cuestionario.EN_PROCESO)
+                || !verificarClave(clave, q.getHash_clave_ingreso()))
+            throw new SecurityException("Los datos ingresados no son válidos o no existe un cuestionario para el Candidato");
 
         LocalDateTime ahora = LocalDateTime.now(reloj);
         if (verificarVencimiento(q, ahora)) return q;  
@@ -115,7 +117,7 @@ public class GestorCuestionario {
         if (verificarVencimiento(q, ahora)) return representar(q);
         if (q.getEstado_cuestionario() != Enum_estado_cuestionario.EN_PROCESO)
             throw new IllegalStateException("Primero debés aceptar las instrucciones del cuestionario.");
-        List<Bloque_cuestionario> bloques = cargarBloques(q.getId());
+        List<Bloque_cuestionario> bloques = bloqueDAO.buscarBloques(q.getId());
         Bloque_cuestionario actual = bloques.stream().filter(b -> !b.isCompleto())
                 .findFirst().orElseThrow(() -> new IllegalStateException("El cuestionario no tiene bloques pendientes."));
         if (entrega == null || entrega.numeroBloque() != actual.getNumero_de_bloque()
@@ -165,7 +167,7 @@ public class GestorCuestionario {
         if (verificarVencimiento(q, LocalDateTime.now(reloj))) return representar(q);
         if (q.getEstado_cuestionario() != Enum_estado_cuestionario.EN_PROCESO)
             throw new IllegalStateException("El cuestionario no está en proceso.");
-        List<Bloque_cuestionario> bloques = cargarBloques(q.getId());
+        List<Bloque_cuestionario> bloques = bloqueDAO.buscarBloques(q.getId());
         Bloque_cuestionario pendiente = bloques.stream().filter(b -> !b.isCompleto())
                 .findFirst().orElseThrow(() -> new IllegalStateException("No hay un bloque pendiente."));
         if (entrega == null || entrega.numeroBloque() != pendiente.getNumero_de_bloque()
@@ -244,7 +246,7 @@ public class GestorCuestionario {
                     q.getFecha_inicio().plusSeconds(q.getTiempo_max_segundos())));
         BloqueCuestionarioDTO bloque = null;
         if (q.getEstado_cuestionario() == Enum_estado_cuestionario.EN_PROCESO) {
-            List<Bloque_cuestionario> bloques = cargarBloques(q.getId());
+            List<Bloque_cuestionario> bloques = bloqueDAO.buscarBloques(q.getId());
             Bloque_cuestionario pendiente = bloques.stream().filter(b -> !b.isCompleto())
                     .findFirst().orElse(null);
             if (pendiente == null)
@@ -265,17 +267,6 @@ public class GestorCuestionario {
                 q.getCandidato().getUsuario().getNombre(), q.getCandidato().getUsuario().getApellido(),
                 q.getCandidato().getUsuario().getTipo_documento().name(), q.getCandidato().getUsuario().getDocumento(),
                 q.getTiempo_max_segundos(), q.getFecha_ultimo_ingreso());
-    }
-
-    private List<Bloque_cuestionario> cargarBloques(long idCuestionario) {
-        var bloques = bloqueDAO.buscarBloques(idCuestionario);
-        int numeroEsperado = 1;
-        for (var bloque : bloques) {
-            if (bloque.getNumero_de_bloque() != numeroEsperado++ ||
-                    bloque.getPreguntas().size() != bloque.getCantidad_de_preguntas())
-                throw new IllegalStateException("La estructura guardada del cuestionario está incompleta.");
-        }
-        return bloques;
     }
 
     private static List<Resultado_por_competencia> calcularResultados(Cuestionario q,

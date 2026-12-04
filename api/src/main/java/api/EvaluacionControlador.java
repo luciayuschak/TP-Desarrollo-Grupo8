@@ -25,7 +25,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/evaluar-candidatos")
-@CrossOrigin(origins = "http://localhost:3000", exposedHeaders = "Content-Disposition")
+@CrossOrigin(origins = "http://localhost:3000", allowCredentials = "true", exposedHeaders = "Content-Disposition")
 public class EvaluacionControlador {
     private final GestorEvaluacion gestor;
     private final GestorDocumento gestorDocumento;

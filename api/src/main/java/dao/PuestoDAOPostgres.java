@@ -1,31 +1,48 @@
 package dao;
 
-import jakarta.persistence.EntityManager;
-import org.springframework.stereotype.Repository;
-import org.springframework.transaction.annotation.Transactional;
+import domain.Empresa;
 import domain.Puesto;
 import java.util.List;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.stereotype.Repository;
 
 @Repository
-@Transactional(readOnly = true)
 public class PuestoDAOPostgres implements PuestoDAO {
-    private final EntityManager em;
+    private final NamedParameterJdbcTemplate jdbc;
 
-    public PuestoDAOPostgres(EntityManager em) { this.em = em; }
-
-    @Override
-    public List<Puesto> buscar(Integer codigo, String nombre, String empresa) {
-        StringBuilder hql = new StringBuilder("select p from PuestoRegistro p join fetch p.empresa e where 1 = 1");
-        if (codigo != null) hql.append(" and p.id = :codigo");
-        if (nombre != null) hql.append(" and lower(p.nombre) = lower(:nombre)");
-        if (empresa != null) hql.append(" and lower(e.nombre) = lower(:empresa)");
-        var consulta = em.createQuery(hql + " order by p.nombre, p.id", PuestoRegistro.class);
-        if (codigo != null) consulta.setParameter("codigo", codigo);
-        if (nombre != null) consulta.setParameter("nombre", nombre);
-        if (empresa != null) consulta.setParameter("empresa", empresa);
-        return consulta.getResultList().stream().map(PuestoRegistro::dominio).toList();
+    public PuestoDAOPostgres(NamedParameterJdbcTemplate jdbc) {
+        this.jdbc = jdbc;
     }
 
     @Override
-    public List<Puesto> listarOpciones() { return buscar(null, null, null); }
+    public List<Puesto> buscar(Integer codigo, String nombre, String empresa) {
+        var sql = new StringBuilder("""
+                SELECT p.codigo, p.nombre AS puesto, em.id_empresa, em.nombre AS empresa
+                FROM puesto p JOIN empresa em ON em.id_empresa = p.id_empresa
+                WHERE 1 = 1
+                """);
+        var parametros = new MapSqlParameterSource();
+        if (codigo != null) {
+            sql.append(" AND p.codigo = :codigo");
+            parametros.addValue("codigo", codigo);
+        }
+        if (nombre != null) {
+            sql.append(" AND lower(p.nombre) = lower(:nombre)");
+            parametros.addValue("nombre", nombre);
+        }
+        if (empresa != null) {
+            sql.append(" AND lower(em.nombre) = lower(:empresa)");
+            parametros.addValue("empresa", empresa);
+        }
+        sql.append(" ORDER BY p.nombre, p.codigo");
+        return jdbc.query(sql.toString(), parametros, (rs, fila) -> new Puesto(
+                rs.getInt("codigo"), rs.getString("puesto"),
+                new Empresa(rs.getLong("id_empresa"), rs.getString("empresa"))));
+    }
+
+    @Override
+    public List<Puesto> listarOpciones() {
+        return buscar(null, null, null);
+    }
 }

@@ -81,7 +81,7 @@ public class GestorDocumento {
         var puestos = puestoDAO.buscar(codigo, nombre, empresa);
         var codigos = puestos.stream().map(p -> p.getCodigo()).toList();
         Map<Integer, Integer> candidatos = candidatoDAO.contarCandidatos(codigos);
-        Map<Integer, Integer> completas = CalculadorMerito.contarEvaluacionesCompletas(evaluacionDAO.contarCandidatosPorEstado(codigos));
+        Map<Integer, Integer> completas = evaluacionDAO.contarEvaluacionesCompletas(codigos);
         return puestos.stream().map(p -> new PuestoListadoDTO(p.getCodigo(), p.getNombre(),
                 p.getEmpresa().getNombre(), candidatos.getOrDefault(p.getCodigo(), 0),
                 completas.getOrDefault(p.getCodigo(), 0))).toList();
@@ -142,7 +142,7 @@ public class GestorDocumento {
         Map<Long, List<Resultado_por_competencia>> resultados = resultadoDAO.buscarResultados(
                 solicitud.codigoPuesto(), completos);
 
-        var maximos = CalculadorMerito.maximosPorCompetencia(preguntaCuestionarioDAO.buscarMaximosPorPregunta(completos));
+        var maximos = preguntaCuestionarioDAO.buscarMaximosPorCompetencia(completos);
         var detalles = new ArrayList<DetalleMeritoDTO>();
         for (var evaluacion : evaluacionesConCandidatos) {
             for (var candidato : evaluacion.getCandidatos()) {

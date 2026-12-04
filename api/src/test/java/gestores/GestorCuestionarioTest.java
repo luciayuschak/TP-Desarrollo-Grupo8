@@ -90,7 +90,7 @@ class GestorCuestionarioTest {
         Competencia equipo = new Competencia(11L, "EQUIPO") {};
         bloques = List.of(bloque(1L,1,1L,101L,java), bloque(2L,2,3L,102L,java),
                 bloque(3L,3,5L,103L,equipo));
-        when(dao.buscarPorDocumento("DNI", "30222333", Cuestionario.estadosPendientes())).thenReturn(cuestionario);
+        when(dao.buscarPorDocumento("DNI", "30222333")).thenReturn(cuestionario);
         when(dao.buscarPorId(20001L)).thenReturn(cuestionario);
         when(bloqueDAO.buscarBloques(20001L)).thenReturn(bloques);
     }
@@ -174,7 +174,7 @@ class GestorCuestionarioTest {
     @Test
     void transicionaASinContestarPorPlazoDeActivacion() {
         cuestionario = crear(Enum_estado_cuestionario.ACTIVO,0,AHORA.minusDays(8),null);
-        when(dao.buscarPorDocumento("DNI", "30222333", Cuestionario.estadosPendientes())).thenReturn(cuestionario);
+        when(dao.buscarPorDocumento("DNI", "30222333")).thenReturn(cuestionario);
         gestor.autenticar(new IngresoCuestionarioDTO("DNI","30222333","PRUEBA12"));
         assertEquals(Enum_estado_cuestionario.SIN_CONTESTAR, cuestionario.getEstado_cuestionario());
         assertNotNull(cuestionario.getFecha_fin());
@@ -186,7 +186,7 @@ class GestorCuestionarioTest {
         when(dao.buscarPorId(20001L)).thenReturn(cuestionario);
         assertEquals("INCOMPLETO", gestor.ver(20001L,1).estado());
         cuestionario = crear(Enum_estado_cuestionario.ACTIVO,5,AHORA.minusDays(1),null);
-        when(dao.buscarPorDocumento("DNI", "30222333", Cuestionario.estadosPendientes())).thenReturn(cuestionario);
+        when(dao.buscarPorDocumento("DNI", "30222333")).thenReturn(cuestionario);
         gestor.autenticar(new IngresoCuestionarioDTO("DNI","30222333","PRUEBA12"));
         assertEquals(Enum_estado_cuestionario.INCOMPLETO, cuestionario.getEstado_cuestionario());
     }

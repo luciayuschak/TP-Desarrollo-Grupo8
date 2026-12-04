@@ -168,7 +168,7 @@ public class GestorPreguntas {
                 throw new IllegalArgumentException("Las ponderaciones deben estar entre 0 y 10.");
             }
             suma = suma.add(peso);
-            ponderaciones.add(Ponderacion_respuesta.conValorExacto(item, peso));
+            ponderaciones.add(new Ponderacion_respuesta(item, peso.doubleValue()));
         }
         if (recibidos.size() != itemsValidos.size()) {
             throw new IllegalArgumentException("Debe asignarse ponderación a todas las alternativas.");

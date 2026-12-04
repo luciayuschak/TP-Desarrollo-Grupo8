@@ -41,31 +41,6 @@ public class Pregunta {
         ponderacionRespuestas.add(ponderacion);
     }
 
-    public boolean esEvaluable() {
-        if (tipo_respuesta == null || tipo_respuesta.getItems().isEmpty()) return false;
-        var esperados = new java.util.HashSet<Long>();
-        for (var item : tipo_respuesta.getItems()) esperados.add(item.getId_item_respuesta());
-        var recibidos = new java.util.HashSet<Long>();
-        var suma = java.math.BigDecimal.ZERO;
-        for (var peso : ponderacionRespuestas) {
-            var id = peso.getItem_respuesta().getId_item_respuesta();
-            var valor = peso.getValorExacto();
-            if (!esperados.contains(id) || !recibidos.add(id) || valor == null ||
-                    valor.signum() < 0 || valor.compareTo(java.math.BigDecimal.TEN) > 0) return false;
-            suma = suma.add(valor);
-        }
-        return recibidos.equals(esperados) && suma.compareTo(java.math.BigDecimal.TEN) == 0;
-    }
-
-    public Pregunta paraEvaluacion() {
-        var pesos = ponderacionRespuestas.stream().map(p -> Ponderacion_respuesta.conValorExacto(
-                p.getItem_respuesta(), p.getValorExacto().setScale(4, java.math.RoundingMode.HALF_UP))).toList();
-        var copia = new Pregunta(nombrePregunta, pregunta, descripcion, factor, tipo_respuesta, pesos);
-        copia.setId_pregunta(id_pregunta);
-        return copia;
-    }
-
-    public boolean isEliminada() { return eliminada; }
     public Factor getFactor() { return factor; }
     public String getNombrePregunta() { return nombrePregunta; }
     public String getDescripcion() { return descripcion; }
