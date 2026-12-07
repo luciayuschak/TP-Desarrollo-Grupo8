@@ -13,17 +13,15 @@ import dto.OpcionesPuestoDTO;
 import dto.PuestoDTO;
 import dto.PuestoOpcionDTO;
 import java.math.BigDecimal;
-import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
-public class GestorPuesto {
+public class GestorPuesto extends PlantillaAlta<AltaPuestoDTO, PuestoDTO> {
     private final PuestoDAO puestos;
     private final EmpresaDAO empresas;
     private final CompetenciaDAO competencias;
@@ -47,19 +45,24 @@ public class GestorPuesto {
 
     @Transactional(readOnly = true)
     public List<PuestoOpcionDTO> listarPuestos() {
-        return puestos.listarOpciones().stream().map(p -> new PuestoOpcionDTO(p.getCodigo(), p.getNombre(), p.getEmpresa().getNombre())).toList();
+        return puestos.listarOpciones().stream().filter(p -> !p.isEliminada()).map(p -> new PuestoOpcionDTO(p.getCodigo(), p.getNombre(), p.getEmpresa().getNombre())).toList();
     }
 
     @Transactional
     public PuestoDTO darDeAlta(AltaPuestoDTO datos) {
-        if (datos == null) throw new IllegalArgumentException("Completá los datos del puesto.");
-        validar(datos);
+        return ejecutarAlta(datos);
+    }
+
+    @Override
+    protected void verificarDuplicados(AltaPuestoDTO datos, List<String> duplicados) {
+        if (puestos.existeCodigo(datos.codigo())) duplicados.add("El código ya existe.");
+        if (puestos.existeNombre(normalizar(datos.nombre()))) duplicados.add("El nombre del puesto ya existe.");
+    }
+
+    @Override
+    protected PuestoDTO registrar(AltaPuestoDTO datos) {
         String nombre = normalizar(datos.nombre());
         String descripcion = normalizar(datos.descripcion());
-        var duplicados = new ArrayList<String>();
-        if (puestos.existeCodigo(datos.codigo())) duplicados.add("El código ya existe.");
-        if (puestos.existeNombre(nombre)) duplicados.add("El nombre del puesto ya existe.");
-        if (!duplicados.isEmpty()) throw new IllegalStateException(String.join("\n", duplicados));
         var empresa = empresas.buscarPorId(datos.idEmpresa()).orElseThrow(
                 () -> new IllegalArgumentException("La empresa seleccionada no existe."));
         var disponibles = competencias.listarActivas().stream().collect(Collectors.toMap(
@@ -76,8 +79,9 @@ public class GestorPuesto {
         return representar(puesto, puesto.getCaracteristicas());
     }
 
-    private static void validar(AltaPuestoDTO datos) {
-        var errores = new ArrayList<String>();
+    @Override
+    protected void validar(AltaPuestoDTO datos, List<String> errores) {
+        if (datos == null) datos = new AltaPuestoDTO(null, null, null, null, null);
         if (datos.codigo() == null) errores.add("Ingresar código.");
         else if (datos.codigo() <= 0) errores.add("El código debe ser un entero positivo.");
         if (vacio(datos.nombre())) errores.add("Ingresar nombre del puesto.");
@@ -101,11 +105,7 @@ public class GestorPuesto {
                     errores.add(fila + "la ponderación debe estar entre 0 y 10, con hasta dos decimales.");
             }
         }
-        if (!errores.isEmpty()) throw new IllegalArgumentException(String.join("\n", errores));
     }
-
-    private static boolean vacio(String dato) { return dato == null || dato.isBlank(); }
-    private static String normalizar(String dato) { return dato.strip().toUpperCase(Locale.ROOT); }
 
     private static PuestoDTO representar(Puesto p, List<Caracteristica_puesto> items) {
         return new PuestoDTO(p.getCodigo(), p.getNombre(), p.getDescripcion(), p.getEmpresa().getId_empresa(),

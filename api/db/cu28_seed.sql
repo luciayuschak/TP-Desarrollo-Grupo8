@@ -23,8 +23,8 @@ INSERT INTO evaluacion_candidato(id_evaluacion,nro_candidato) VALUES
     (1002,1),(1002,7);
 
 INSERT INTO caracteristica_puesto(codigo_puesto,id_competencia,ponderacion_competencia) VALUES
-    (100,(SELECT id_competencia FROM competencia WHERE nombre='Programación Java'),60),
-    (100,(SELECT id_competencia FROM competencia WHERE nombre='Trabajo en equipo'),50);
+    (100,(SELECT id_competencia FROM competencia WHERE nombre='Programación Java'),6),
+    (100,(SELECT id_competencia FROM competencia WHERE nombre='Trabajo en equipo'),5);
 
 INSERT INTO cuestionario(id_cuestionario,id_evaluacion,nro_candidato,estado_cuestionario,
                          fecha_inicio,fecha_fin,fecha_ultimo_ingreso,cantidad_accesos) VALUES
@@ -37,11 +37,11 @@ INSERT INTO cuestionario(id_cuestionario,id_evaluacion,nro_candidato,estado_cues
     (10007,1002,7,'COMPLETO','2026-11-01 14:00','2026-11-01 14:45','2026-11-01 14:45',1),
     (10008,1002,1,'COMPLETO','2026-11-02 09:00','2026-11-02 09:40','2026-11-02 09:40',1);
 INSERT INTO resultado_por_competencia(id_cuestionario,id_competencia,puntaje_obtenido) VALUES
-    (10001,(SELECT id_competencia FROM competencia WHERE nombre='Programación Java'),80),
-    (10001,(SELECT id_competencia FROM competencia WHERE nombre='Trabajo en equipo'),70),
-    (10002,(SELECT id_competencia FROM competencia WHERE nombre='Programación Java'),70),
-    (10002,(SELECT id_competencia FROM competencia WHERE nombre='Trabajo en equipo'),45),
-    (10007,(SELECT id_competencia FROM competencia WHERE nombre='Programación Java'),90),
-    (10007,(SELECT id_competencia FROM competencia WHERE nombre='Trabajo en equipo'),85),
-    (10008,(SELECT id_competencia FROM competencia WHERE nombre='Programación Java'),75),
-    (10008,(SELECT id_competencia FROM competencia WHERE nombre='Trabajo en equipo'),65);
+    (10001,(SELECT id_competencia FROM competencia WHERE nombre='Programación Java'),8),
+    (10001,(SELECT id_competencia FROM competencia WHERE nombre='Trabajo en equipo'),7),
+    (10002,(SELECT id_competencia FROM competencia WHERE nombre='Programación Java'),7),
+    (10002,(SELECT id_competencia FROM competencia WHERE nombre='Trabajo en equipo'),4.5),
+    (10007,(SELECT id_competencia FROM competencia WHERE nombre='Programación Java'),9),
+    (10007,(SELECT id_competencia FROM competencia WHERE nombre='Trabajo en equipo'),8.5),
+    (10008,(SELECT id_competencia FROM competencia WHERE nombre='Programación Java'),7.5),
+    (10008,(SELECT id_competencia FROM competencia WHERE nombre='Trabajo en equipo'),6.5);

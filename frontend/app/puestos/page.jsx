@@ -42,6 +42,7 @@ export default function GestionarPuestos() {
   const [opciones, setOpciones] = useState(null);
   const [datos, setDatos] = useState(vacio);
   const [creado, setCreado] = useState(null);
+  const [seleccionadas, setSeleccionadas] = useState([]);
   const [error, setError] = useState('');
   const [ocupado, setOcupado] = useState(false);
   const codigoRef = useRef(null);
@@ -63,7 +64,7 @@ export default function GestionarPuestos() {
     setError(''); setOcupado(true);
     try {
       setOpciones(await solicitar('/opciones'));
-      setDatos(vacio()); setVista('alta');
+      setDatos(vacio()); setSeleccionadas([]); setVista('alta');
     } catch (e) { setError(e.message); }
     finally { setOcupado(false); }
   }
@@ -73,8 +74,12 @@ export default function GestionarPuestos() {
     setDatos(d => ({ ...d, caracteristicas: d.caracteristicas.map((c, n) => n === i ? { ...c, [campo]: valor } : c) }));
   }
   function agregar() { setDatos(d => ({ ...d, caracteristicas: [...d.caracteristicas, { idCompetencia: '', ponderacion: '' }] })); }
-  function quitar(i) { setDatos(d => ({ ...d, caracteristicas: d.caracteristicas.filter((_, n) => n !== i) })); }
-  function volver() { setError(''); setDatos(vacio()); setCreado(null); setVista('lista'); }
+  function seleccionar(i, marcada) { setSeleccionadas(s => marcada ? [...s, i] : s.filter(n => n !== i)); }
+  function quitarSeleccionadas() {
+    setDatos(d => ({ ...d, caracteristicas: d.caracteristicas.filter((_, n) => !seleccionadas.includes(n)) }));
+    setSeleccionadas([]);
+  }
+  function volver() { setError(''); setDatos(vacio()); setSeleccionadas([]); setCreado(null); setVista('lista'); }
 
   async function aceptar(evento) {
     evento.preventDefault();
@@ -96,17 +101,20 @@ export default function GestionarPuestos() {
     <header className="cabecera"><h1>{vista === 'lista' ? 'Gestionar puestos' : 'Dar de alta puesto'}</h1></header>
     {error && <p className="panel error error-puesto" role="alert">{error}</p>}
     {vista === 'lista' && <section className="panel">
-      <div className="acciones acciones-puestos">
+      <div className="acciones acciones-puestos acciones-busqueda-catalogo">
         <button type="button" disabled={ocupado} className="principal" onClick={nuevo}>Nuevo</button>
         <button type="button" disabled>Buscar</button>
-        <button type="button" disabled>Modificar</button>
-        <button type="button" disabled>Eliminar</button>
-        <Link href="/" className="boton-enlace">Salir</Link>
       </div>
+      <h2 className="titulo-resultados-catalogo">Resultado de búsqueda</h2>
       {ocupado ? <p role="status">Cargando…</p> : <div className="tabla-scroll"><table>
         <thead><tr><th>Código</th><th>Nombre del puesto</th><th>Empresa</th></tr></thead>
         <tbody>{lista.map(p => <tr key={p.codigo}><td>{p.codigo}</td><td>{p.nombre}</td><td>{p.empresa}</td></tr>)}</tbody>
       </table></div>}
+      <div className="acciones acciones-resultados-catalogo">
+        <button type="button" disabled>Eliminar</button>
+        <button type="button" disabled>Modificar</button>
+      </div>
+      <div className="acciones pie-catalogo"><Link href="/" className="boton-enlace">Salir</Link></div>
     </section>}
     {vista === 'alta' && opciones && <form className="panel alta-puesto" onSubmit={aceptar} noValidate>
       <fieldset disabled={ocupado}>
@@ -118,20 +126,20 @@ export default function GestionarPuestos() {
           </select></label>
         </div>
         <label className="descripcion-puesto">Descripción<textarea rows={4} maxLength={2000} value={datos.descripcion} onChange={e => campo('descripcion', e.target.value.toUpperCase().slice(0, 2000))} /></label>
-        <h2>Características del puesto</h2>
+        <h2 className="titulo-resultados-catalogo">Características del puesto</h2>
         <div className="tabla-scroll"><table>
-          <thead><tr><th>Competencia</th><th>Ponderación (0 a 10)</th><th>Acción</th></tr></thead>
+          <thead><tr><th>Seleccionar</th><th>Competencia</th><th>Ponderación (0 a 10)</th></tr></thead>
           <tbody>{datos.caracteristicas.map((c, i) => <tr key={i}>
+            <td><input type="checkbox" aria-label={`Seleccionar característica ${i+1}`} checked={seleccionadas.includes(i)} onChange={e => seleccionar(i, e.target.checked)} /></td>
             <td><select aria-label={`Competencia ${i+1}`} value={c.idCompetencia} onChange={e => cambiarCaracteristica(i, 'idCompetencia', e.target.value)}>
               <option value="">Seleccionar competencia</option>{opciones.competencias.map(op => <option key={op.id} value={op.id}
                 disabled={datos.caracteristicas.some((otra, n) => n !== i && otra.idCompetencia === String(op.id))}>{op.nombre}</option>)}
             </select></td>
             <td><input aria-label={`Ponderación ${i+1}`} type="number" min="0" max="10" step="0.01" value={c.ponderacion} onChange={e => cambiarCaracteristica(i, 'ponderacion', e.target.value)} /></td>
-            <td><button type="button" onClick={() => quitar(i)}>Quitar</button></td>
           </tr>)}</tbody>
         </table></div>
-        <div className="acciones"><button type="button" disabled={datos.caracteristicas.length >= opciones.competencias.length} onClick={agregar}>Agregar competencia</button></div>
-        <div className="acciones"><button type="submit" className="principal">{ocupado ? 'Guardando…' : 'Aceptar'}</button><button type="button" onClick={volver}>Cancelar</button></div>
+        <div className="acciones"><button type="button" disabled={datos.caracteristicas.length >= opciones.competencias.length} onClick={agregar}>Agregar competencia</button><button type="button" disabled={!seleccionadas.length} onClick={quitarSeleccionadas}>Quitar seleccionados</button></div>
+        <div className="acciones pie-alta-catalogo"><button type="button" onClick={volver}>Salir</button><button type="submit" className="principal">{ocupado ? 'Guardando…' : 'Aceptar'}</button></div>
       </fieldset>
     </form>}
     {vista === 'exito' && creado && <section className="panel" role="status">

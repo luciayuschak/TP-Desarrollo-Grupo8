@@ -37,6 +37,13 @@ public class Candidato {
         this.eliminado = eliminado;
     }
 
+    public Candidato(Integer nro, Usuario usuario, LocalDate fecha, Character genero, String nacionalidad,
+                     String email, String escolaridad, boolean eliminado, String contacto) {
+        this(nro, usuario, fecha, genero, nacionalidad, email, escolaridad, eliminado);
+        this.contacto = contacto;
+    }
+
+    public String getContacto() { return contacto; }
     public LocalDate getFecha_de_nacimiento() { return fecha_de_nacimiento; }
     public Character getGenero() { return genero; }
     public String getNacionalidad() { return nacionalidad; }

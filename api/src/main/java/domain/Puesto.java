@@ -7,6 +7,7 @@ public class Puesto {
     private Integer codigo;
     private String nombre;
     private String descripcion;
+    private boolean eliminada;
 
     private Empresa empresa;
     private List<Caracteristica_puesto> caracteristicas = new ArrayList<>();
@@ -22,6 +23,11 @@ public class Puesto {
         this(codigo, nombre, empresa);
         this.descripcion = descripcion;
     }
+    public Puesto(Integer codigo, String nombre, String descripcion, Empresa empresa, boolean eliminada) {
+        this(codigo, nombre, descripcion, empresa);
+        this.eliminada = eliminada;
+    }
+    public boolean isEliminada() { return eliminada; }
     public String getDescripcion() { return descripcion; }
     public void agregarCaracteristica(Caracteristica_puesto caracteristica) { caracteristicas.add(caracteristica); }
     public List<Caracteristica_puesto> getCaracteristicas() { return List.copyOf(caracteristicas); }

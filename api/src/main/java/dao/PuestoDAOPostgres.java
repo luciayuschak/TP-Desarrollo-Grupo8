@@ -18,7 +18,7 @@ public class PuestoDAOPostgres implements PuestoDAO {
     @Override
     public List<Puesto> buscar(Integer codigo, String nombre, String empresa) {
         var sql = new StringBuilder("""
-                SELECT p.codigo, p.nombre AS puesto, p.descripcion, em.id_empresa, em.nombre AS empresa
+                SELECT p.codigo, p.nombre AS puesto, p.descripcion, p.eliminada, em.id_empresa, em.nombre AS empresa
                 FROM puesto p JOIN empresa em ON em.id_empresa = p.id_empresa
                 WHERE 1 = 1
                 """);
@@ -38,7 +38,7 @@ public class PuestoDAOPostgres implements PuestoDAO {
         sql.append(" ORDER BY p.nombre, p.codigo");
         return jdbc.query(sql.toString(), parametros, (rs, fila) -> new Puesto(
                 rs.getInt("codigo"), rs.getString("puesto"), rs.getString("descripcion"),
-                new Empresa(rs.getLong("id_empresa"), rs.getString("empresa"))));
+                new Empresa(rs.getLong("id_empresa"), rs.getString("empresa")), rs.getBoolean("eliminada")));
     }
 
     @Override

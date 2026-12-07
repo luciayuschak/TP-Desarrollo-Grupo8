@@ -35,11 +35,14 @@ public class PreguntaPorCuestionarioDAOPostgres implements PreguntaPorCuestionar
                        pq.id_competencia_snapshot, co.nombre AS competencia,
                        pq.id_factor_snapshot, f.nombre AS factor,
                        pq.completa AS pregunta_completa, pq.id_respuesta_seleccionada,
-                       pq.ponderacion_obtenida
+                       seleccion.ponderacion AS ponderacion_obtenida
                 FROM pregunta_por_cuestionario pq
                 JOIN bloque_cuestionario b ON b.id_bloque = pq.id_bloque
                 JOIN factor f ON f.id_factor = pq.id_factor_snapshot
                 JOIN competencia co ON co.id_competencia = pq.id_competencia_snapshot
+                LEFT JOIN opcion_por_cuestionario seleccion
+                  ON seleccion.id_pregunta_cuestionario = pq.id_pregunta_cuestionario
+                 AND seleccion.id_item_respuesta = pq.id_respuesta_seleccionada
                 WHERE pq.id_bloque IN (:bloques)
                 ORDER BY b.numero_de_bloque, pq.orden_en_bloque
                 """, new MapSqlParameterSource("bloques", List.copyOf(porId.keySet())), (rs, fila) -> {
@@ -145,12 +148,10 @@ public class PreguntaPorCuestionarioDAOPostgres implements PreguntaPorCuestionar
         for (Pregunta_por_cuestionario pregunta : bloque.getPreguntas()) {
             int filas = jdbc.update("""
                     UPDATE pregunta_por_cuestionario
-                    SET id_respuesta_seleccionada = :item,
-                        ponderacion_obtenida = :ponderacion, completa = TRUE
+                    SET id_respuesta_seleccionada = :item, completa = TRUE
                     WHERE id_pregunta_cuestionario = :pregunta AND id_bloque = :bloque
                       AND completa = FALSE
                     """, new MapSqlParameterSource("item", pregunta.getRespuesta_seleccionada().getId_item_respuesta())
-                    .addValue("ponderacion", pregunta.getPonderacion_obtenida())
                     .addValue("pregunta", pregunta.getId_pregunta_cuestionario())
                     .addValue("bloque", bloque.getId_bloque()));
             if (filas != 1) throw new IllegalStateException("El bloque ya fue contestado o fue modificado.");
@@ -162,12 +163,11 @@ public class PreguntaPorCuestionarioDAOPostgres implements PreguntaPorCuestionar
         for (Pregunta_por_cuestionario pregunta : bloque.getPreguntas()) {
             int filas = jdbc.update("""
                     UPDATE pregunta_por_cuestionario
-                    SET id_respuesta_seleccionada = :item, ponderacion_obtenida = :ponderacion
+                    SET id_respuesta_seleccionada = :item
                     WHERE id_pregunta_cuestionario = :pregunta AND id_bloque = :bloque
                       AND completa = FALSE
                     """, new MapSqlParameterSource("item", pregunta.getRespuesta_seleccionada() == null
                             ? null : pregunta.getRespuesta_seleccionada().getId_item_respuesta())
-                    .addValue("ponderacion", pregunta.getPonderacion_obtenida())
                     .addValue("pregunta", pregunta.getId_pregunta_cuestionario())
                     .addValue("bloque", bloque.getId_bloque()));
             if (filas != 1) throw new IllegalStateException("No se pudo guardar el borrador del bloque.");

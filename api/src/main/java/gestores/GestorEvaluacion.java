@@ -80,7 +80,7 @@ public class GestorEvaluacion {
     }
 
     public List<PuestoOpcionDTO> listarPuestos() {
-        return puestos.listarOpciones().stream()
+        return puestos.listarOpciones().stream().filter(p -> !p.isEliminada())
                 .map(p -> new PuestoOpcionDTO(p.getCodigo(), p.getNombre(), p.getEmpresa().getNombre()))
                 .toList();
     }
@@ -205,7 +205,7 @@ public class GestorEvaluacion {
 
     private Puesto obtenerPuestoDominio(Integer codigo) {
         if (codigo == null) throw new IllegalArgumentException("Se debe seleccionar un puesto.");
-        return puestos.buscar(codigo, null, null).stream().findFirst()
+        return puestos.buscar(codigo, null, null).stream().filter(p -> !p.isEliminada()).findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("No existe el puesto seleccionado."));
     }
 

@@ -17,16 +17,16 @@ public class EmpresaDAOPostgres implements EmpresaDAO {
 
     @Override
     public List<Empresa> listar() {
-        return jdbc.query("SELECT id_empresa, nombre FROM empresa ORDER BY nombre, id_empresa",
-                new MapSqlParameterSource(), (rs, fila) -> new Empresa(rs.getLong("id_empresa"), rs.getString("nombre")));
+        return jdbc.query("SELECT id_empresa, nombre, nro_contacto, email FROM empresa ORDER BY nombre, id_empresa",
+                new MapSqlParameterSource(), (rs, fila) -> new Empresa(rs.getLong("id_empresa"), rs.getString("nombre"), rs.getString("nro_contacto"), rs.getString("email")));
     }
 
     @Override
     public Optional<Empresa> buscarPorId(Long id) {
         return jdbc.query("""
-                SELECT id_empresa, nombre FROM empresa WHERE id_empresa = :id
+                SELECT id_empresa, nombre, nro_contacto, email FROM empresa WHERE id_empresa = :id
                 """, new MapSqlParameterSource("id", id),
-                (rs, fila) -> new Empresa(rs.getLong("id_empresa"), rs.getString("nombre")))
+                (rs, fila) -> new Empresa(rs.getLong("id_empresa"), rs.getString("nombre"), rs.getString("nro_contacto"), rs.getString("email")))
                 .stream().findFirst();
     }
 }

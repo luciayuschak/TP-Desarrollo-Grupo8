@@ -165,3 +165,14 @@ select:focus-visible { outline: 3px solid #9dbcf9; outline-offset: 2px; }
 .acciones-puestos { margin: 0 0 18px; }
 .evaluar-candidatos .descripcion-evaluacion { margin: 16px 0; }
 .evaluar-candidatos textarea { font: inherit; padding: 11px 12px; border: 1px solid #bfcad9; border-radius: 7px; }
+
+.alta-puesto input[type='checkbox'] { width: 18px; height: 18px; padding: 0; cursor: pointer; }
+
+.busqueda-catalogo { display: grid; gap: 16px; }
+.busqueda-catalogo .acciones-busqueda-catalogo { margin-top: 0; }
+.acciones-busqueda-catalogo, .acciones-resultados-catalogo { justify-content: flex-end; }
+.acciones-busqueda-catalogo { margin-bottom: 20px; }
+.titulo-resultados-catalogo { text-align: center; padding: 12px; background: #eef2f7; border: 1px solid #e4e8ef; border-bottom: 0; margin: 0; font-size: 16px; }
+.acciones-resultados-catalogo { margin-top: 18px; }
+.pie-catalogo { justify-content: flex-start; margin-top: 20px; }
+.pie-alta-catalogo { justify-content: space-between; margin-top: 24px; }
