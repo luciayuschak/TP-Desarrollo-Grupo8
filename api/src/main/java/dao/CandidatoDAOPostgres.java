@@ -7,6 +7,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
+import java.time.LocalDate;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
@@ -108,6 +110,77 @@ public class CandidatoDAOPostgres implements CandidatoDAO {
                 GROUP BY ev.codigo_puesto
                 """, new MapSqlParameterSource("codigos", codigos),
                 (rs, fila) -> Map.entry(rs.getInt("codigo_puesto"), rs.getInt("cantidad"))));
+    }
+
+    @Override
+    public void bloquearImportaciones() {
+        jdbc.query("SELECT pg_advisory_xact_lock(6006)", new MapSqlParameterSource(), rs -> {});
+    }
+
+    @Override
+    public Optional<Candidato> buscarParaImportacion(Integer numero) {
+        return jdbc.query("""
+                SELECT c.nro_candidato, u.nombre, u.apellido, u.tipo_documento, u.documento,
+                       c.fecha_de_nacimiento, c.genero, c.nacionalidad, c.email, c.escolaridad, c.eliminado
+                FROM candidato c JOIN usuario_sistema u ON u.id_usuario = c.id_usuario
+                WHERE c.nro_candidato = :numero FOR UPDATE OF c, u
+                """, new MapSqlParameterSource("numero", numero), (rs, fila) -> {
+            var usuario = new Usuario(rs.getString("nombre"), rs.getString("apellido"),
+                    rs.getString("documento"), Enum_tipo_documento.valueOf(rs.getString("tipo_documento")));
+            String genero = rs.getString("genero");
+            return new Candidato(rs.getInt("nro_candidato"), usuario,
+                    rs.getObject("fecha_de_nacimiento", LocalDate.class),
+                    genero == null ? null : genero.charAt(0), rs.getString("nacionalidad"),
+                    rs.getString("email"), rs.getString("escolaridad"), rs.getBoolean("eliminado"));
+        }).stream().findFirst();
+    }
+
+    private MapSqlParameterSource parametros(Candidato candidato) {
+        var usuario = candidato.getUsuario();
+        return new MapSqlParameterSource("numero", candidato.getNro_candidato())
+                .addValue("nombre", usuario.getNombre()).addValue("apellido", usuario.getApellido())
+                .addValue("tipo", usuario.getTipo_documento().name()).addValue("documento", usuario.getDocumento())
+                .addValue("fecha", candidato.getFecha_de_nacimiento())
+                .addValue("genero", candidato.getGenero() == null ? null : candidato.getGenero().toString())
+                .addValue("nacionalidad", candidato.getNacionalidad()).addValue("email", candidato.getEmail())
+                .addValue("escolaridad", candidato.getEscolaridad()).addValue("eliminado", candidato.isEliminado());
+    }
+
+    @Override
+    public void crear(Candidato candidato) {
+        jdbc.update("""
+                WITH nuevo_usuario AS (
+                    INSERT INTO usuario_sistema(nombre, apellido, tipo_documento, documento)
+                    VALUES (:nombre, :apellido, :tipo, :documento) RETURNING id_usuario
+                )
+                INSERT INTO candidato(nro_candidato, id_usuario, fecha_de_nacimiento, genero,
+                                      nacionalidad, email, escolaridad, eliminado)
+                SELECT :numero, id_usuario, :fecha, :genero, :nacionalidad, :email, :escolaridad, :eliminado
+                FROM nuevo_usuario
+                """, parametros(candidato));
+    }
+
+    @Override
+    public void actualizar(Candidato candidato) {
+        var p = parametros(candidato);
+        int usuarios = jdbc.update("""
+                UPDATE usuario_sistema SET nombre = :nombre, apellido = :apellido,
+                    tipo_documento = :tipo, documento = :documento
+                WHERE id_usuario = (SELECT id_usuario FROM candidato WHERE nro_candidato = :numero)
+                """, p);
+        int candidatos = jdbc.update("""
+                UPDATE candidato SET fecha_de_nacimiento = :fecha, genero = :genero,
+                    nacionalidad = :nacionalidad, email = :email, escolaridad = :escolaridad, eliminado = :eliminado
+                WHERE nro_candidato = :numero
+                """, p);
+        if (usuarios != 1 || candidatos != 1) throw new IllegalStateException("No se pudo actualizar el candidato.");
+    }
+
+    @Override
+    public void marcarEliminado(Integer numero) {
+        int filas = jdbc.update("UPDATE candidato SET eliminado = TRUE WHERE nro_candidato = :numero",
+                new MapSqlParameterSource("numero", numero));
+        if (filas != 1) throw new IllegalStateException("No se pudo dar de baja el candidato.");
     }
 
     private static Map<Integer, Integer> aMapa(List<Map.Entry<Integer, Integer>> filas) {

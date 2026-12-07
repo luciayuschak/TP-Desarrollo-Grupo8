@@ -1,0 +1,3 @@
+Nro candidato;Apellido;Nombre;Nro documento;Tipo documento;Fecha de nacimiento;Género;Nacionalidad;Email;Escolaridad;Eliminado
+61001;PEREZ;JULIA;40610001;DNI;1998-05-12;M;ARGENTINA;julia@example.com;UNIVERSITARIA;False
+61002;LOPEZ;MARTIN;40610002;DNI;1997-08-23;H;ARGENTINA;martin@example.com;TERCIARIA;False

@@ -145,3 +145,10 @@ select:focus-visible { outline: 3px solid #9dbcf9; outline-offset: 2px; }
 .error-cu01::backdrop { background: rgba(25, 35, 57, .45); }
 .error-cu01 form { display: flex; justify-content: flex-end; margin-top: 20px; }
 @media (max-width: 700px) { .opciones-acceso-cu01 { grid-template-columns: 1fr; } }
+
+.importar-candidatos input[type="file"] { display: block; width: 100%; margin-top: 10px; }
+.progreso-cu06 { display: flex; align-items: center; gap: 12px; margin-top: 20px; flex-wrap: wrap; }
+.progreso-cu06 progress { width: min(100%, 300px); }
+.estadisticas-cu06 { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 16px; }
+.estadisticas-cu06 > div { padding: 16px; border: 1px solid #dce3ee; border-radius: 8px; }
+.estadisticas-cu06 dd { font-size: 1.8rem; font-weight: bold; margin: 8px 0 0; }
