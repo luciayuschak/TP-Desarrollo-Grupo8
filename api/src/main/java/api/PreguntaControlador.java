@@ -1,6 +1,12 @@
 package api;
 
 import dto.BusquedaPreguntaDTO;
+import dto.ModificarPreguntaDTO;
+import dto.PreguntaDetalleDTO;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import dto.PreguntaListadoDTO;
 import dto.AltaPreguntaDTO;
 import dto.OpcionSimpleDTO;
@@ -70,6 +76,21 @@ public class PreguntaControlador {
     public ResponseEntity<PreguntaCreadaDTO> darDeAlta(@RequestBody AltaPreguntaDTO datos) {
         return ResponseEntity.status(org.springframework.http.HttpStatus.CREATED)
                 .body(gestorPreguntas.darDeAlta(datos));
+    }
+
+    @GetMapping("/{id}")
+    public PreguntaDetalleDTO obtener(@PathVariable Long id) {
+        return gestorPreguntas.obtener(id);
+    }
+
+    @PutMapping("/{id}")
+    public PreguntaDetalleDTO modificar(@PathVariable Long id, @RequestBody ModificarPreguntaDTO datos) {
+        return gestorPreguntas.modificar(id, datos);
+    }
+
+    @DeleteMapping("/{id}")
+    public Map<String, String> eliminar(@PathVariable Long id, HttpServletRequest request) {
+        return Map.of("mensaje", gestorPreguntas.eliminar(id, SesionAutenticada.consultor(request)));
     }
 
     @ExceptionHandler(IllegalArgumentException.class)

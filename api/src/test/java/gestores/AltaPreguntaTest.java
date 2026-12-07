@@ -1,6 +1,7 @@
 package gestores;
 
 import dao.CompetenciaDAO;
+import dao.PonderacionRespuestaDAO;
 import dao.FactorDAO;
 import dao.ItemRespuestaDAO;
 import dao.PreguntaDAO;
@@ -11,6 +12,8 @@ import domain.Item_respuesta;
 import domain.Pregunta;
 import domain.Tipo_respuesta;
 import dto.AltaPreguntaDTO;
+import dto.ModificarPreguntaDTO;
+import domain.RegistroAuditoria;
 import dto.PonderacionItemDTO;
 import java.math.BigDecimal;
 import java.util.List;
@@ -26,6 +29,11 @@ class AltaPreguntaTest {
         boolean existeNombre;
         boolean existeTexto;
         Pregunta guardada;
+        int modificaciones;
+        int borradosPonderaciones;
+        boolean eliminada;
+        RegistroAuditoria auditoria;
+        Long excluida;
         Competencia competencia = new Competencia(1L, "JAVA") {};
         Factor factor = new Factor(2L, "COLECCIONES", competencia);
         Tipo_respuesta tipo = new Tipo_respuesta(3L, "SI / NO", List.of(
@@ -56,6 +64,13 @@ class AltaPreguntaTest {
         }
         @Override public boolean existeNombreEnFactor(Long id, String nombre) { return existeNombre; }
         @Override public boolean existeTextoEnFactor(Long id, String pregunta) { return existeTexto; }
+        @Override public Optional<Pregunta> buscarPreguntaActivaPorId(Long id) {
+            return !eliminada && guardada != null && guardada.getId_pregunta().equals(id) ? Optional.of(guardada) : Optional.empty();
+        }
+        @Override public boolean existeNombreEnFactorExcepto(Long f, String n, Long id) { excluida = id; return existeNombre; }
+        @Override public boolean existeTextoEnFactorExcepto(Long f, String t, Long id) { excluida = id; return existeTexto; }
+        @Override public void actualizar(Pregunta pregunta) { modificaciones++; guardada = pregunta; }
+        @Override public void eliminarLogicamente(Long id) { eliminada = true; }
         @Override public Pregunta guardar(Pregunta pregunta) {
             altas++;
             guardada = pregunta;
@@ -65,10 +80,13 @@ class AltaPreguntaTest {
     }
 
     private static GestorPreguntas crearGestor(DaoSimulado dao) {
-        return new GestorPreguntas(dao, dao, dao, dao, dao, pregunta -> {
-            assertEquals(55L, pregunta.getId_pregunta());
-            dao.guardadosPonderaciones++;
-        });
+        return new GestorPreguntas(dao, dao, dao, dao, dao, new PonderacionRespuestaDAO() {
+            @Override public void guardar(Pregunta pregunta) {
+                assertEquals(55L, pregunta.getId_pregunta());
+                dao.guardadosPonderaciones++;
+            }
+            @Override public void eliminarPorPregunta(Long id) { dao.borradosPonderaciones++; }
+        }, registro -> dao.auditoria = registro);
     }
 
     private AltaPreguntaDTO datos(BigDecimal primero, BigDecimal segundo) {
@@ -222,4 +240,96 @@ class AltaPreguntaTest {
         assertEquals(400, dao.guardada.getDescripcion().length());
     }
 
+
+    private ModificarPreguntaDTO modificacion(String nombre, String texto, String descripcion, BigDecimal primero, BigDecimal segundo) {
+        return new ModificarPreguntaDTO(nombre, texto, descripcion, 3L, datos(primero, segundo).ponderaciones());
+    }
+
+    @Test
+    void cu22RecuperaDatosYPonderacionesExistentes() {
+        var dao = new DaoSimulado(); var gestor = crearGestor(dao);
+        gestor.darDeAlta(datos(BigDecimal.ONE, BigDecimal.valueOf(9)));
+        var detalle = gestor.obtener(55L);
+        assertEquals("JAVA", detalle.competencia());
+        assertEquals("COLECCIONES", detalle.factor());
+        assertEquals("PREGUNTA A", detalle.nombrePregunta());
+        assertEquals(3L, detalle.idTipoRespuesta());
+        assertEquals(2, detalle.alternativas().size());
+        assertEquals(0, detalle.alternativas().getFirst().ponderacion().compareTo(BigDecimal.ONE));
+    }
+
+    @Test
+    void cu22ConservaIdYFactorYActualizaPonderaciones() {
+        var dao = new DaoSimulado(); var gestor = crearGestor(dao);
+        gestor.darDeAlta(datos(BigDecimal.ONE, BigDecimal.valueOf(9)));
+        var detalle = gestor.modificar(55L, modificacion(" pregunta a ", "texto nuevo", " descripción ", BigDecimal.valueOf(4), BigDecimal.valueOf(6)));
+        assertEquals(55L, detalle.idPregunta());
+        assertEquals(55L, dao.excluida);
+        assertEquals("PREGUNTA A", detalle.nombrePregunta());
+        assertEquals("TEXTO NUEVO", detalle.pregunta());
+        assertEquals("DESCRIPCIÓN", detalle.descripcion());
+        assertEquals(2L, dao.guardada.getFactor().getId_factor());
+        assertEquals(1, dao.modificaciones);
+        assertEquals(1, dao.borradosPonderaciones);
+        assertEquals(2, dao.guardadosPonderaciones);
+        assertEquals(4.0, dao.guardada.getPonderacionRespuestas().getFirst().getPonderacion());
+    }
+
+    @Test
+    void cu22InformaDuplicadosSinModificar() {
+        var dao = new DaoSimulado(); var gestor = crearGestor(dao);
+        gestor.darDeAlta(datos(BigDecimal.ONE, BigDecimal.valueOf(9)));
+        dao.existeNombre = true; dao.existeTexto = true;
+        String error = assertThrows(IllegalArgumentException.class, () -> gestor.modificar(55L,
+                modificacion("OTRA", "OTRO TEXTO", null, BigDecimal.ONE, BigDecimal.valueOf(9)))).getMessage();
+        assertTrue(error.contains("nombre")); assertTrue(error.contains("texto"));
+        assertEquals(0, dao.modificaciones); assertEquals(0, dao.borradosPonderaciones);
+    }
+
+    @Test
+    void cu22InformaOmisionesYLongitudesSinGuardar() {
+        var dao = new DaoSimulado(); var gestor = crearGestor(dao);
+        gestor.darDeAlta(datos(BigDecimal.ONE, BigDecimal.valueOf(9)));
+        String error = assertThrows(IllegalArgumentException.class, () -> gestor.modificar(55L,
+                new ModificarPreguntaDTO("", " ", "X".repeat(401), null, null))).getMessage();
+        assertTrue(error.contains("nombre")); assertTrue(error.contains("texto"));
+        assertTrue(error.contains("400")); assertTrue(error.contains("opción"));
+        assertEquals(0, dao.modificaciones);
+    }
+
+    @Test
+    void cu22RechazaPonderacionesInvalidasSinGuardar() {
+        var dao = new DaoSimulado(); var gestor = crearGestor(dao);
+        gestor.darDeAlta(datos(BigDecimal.ONE, BigDecimal.valueOf(9)));
+        assertThrows(IllegalArgumentException.class, () -> gestor.modificar(55L,
+                modificacion("A", "B", null, BigDecimal.ONE, BigDecimal.ONE)));
+        assertThrows(IllegalArgumentException.class, () -> gestor.modificar(55L,
+                modificacion("A", "B", null, new BigDecimal("-1"), new BigDecimal("11"))));
+        assertThrows(IllegalArgumentException.class, () -> gestor.modificar(55L,
+                new ModificarPreguntaDTO("A", "B", null, 3L, List.of(new PonderacionItemDTO(99L, BigDecimal.TEN)))));
+        assertEquals(0, dao.modificaciones); assertEquals(0, dao.borradosPonderaciones);
+    }
+
+    @Test
+    void cu23BajaLogicaRegistraUsuarioYNoBorraPonderaciones() {
+        var dao = new DaoSimulado(); var gestor = crearGestor(dao);
+        gestor.darDeAlta(datos(BigDecimal.ONE, BigDecimal.valueOf(9)));
+        assertTrue(gestor.eliminar(55L, "CONSULTOR").contains("PREGUNTA A"));
+        assertTrue(dao.eliminada);
+        assertEquals(new RegistroAuditoria("CONSULTOR", "ELIMINAR", "PREGUNTA", 55L), dao.auditoria);
+        assertEquals(0, dao.borradosPonderaciones);
+        assertThrows(IllegalArgumentException.class, () -> gestor.obtener(55L));
+        assertThrows(IllegalArgumentException.class, () -> gestor.eliminar(55L, "CONSULTOR"));
+        assertThrows(IllegalArgumentException.class, () -> gestor.modificar(55L,
+                modificacion("A", "B", null, BigDecimal.ONE, BigDecimal.valueOf(9))));
+    }
+
+    @Test
+    void cu23NoEliminaSinUsuarioOIdValido() {
+        var dao = new DaoSimulado(); var gestor = crearGestor(dao);
+        gestor.darDeAlta(datos(BigDecimal.ONE, BigDecimal.valueOf(9)));
+        assertThrows(IllegalArgumentException.class, () -> gestor.eliminar(55L, null));
+        assertThrows(IllegalArgumentException.class, () -> gestor.eliminar(77L, "CONSULTOR"));
+        assertFalse(dao.eliminada); assertNull(dao.auditoria);
+    }
 }

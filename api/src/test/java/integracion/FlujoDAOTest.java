@@ -74,8 +74,21 @@ class FlujoDAOTest {
         assertThrows(IllegalStateException.class, () -> evaluaciones.verificarCandidatos(List.of(candidato)));
 
 
-        jdbc.update("UPDATE pregunta SET pregunta = 'TEXTO MODIFICADO' WHERE id_pregunta = ?", p1);
-        jdbc.update("UPDATE pregunta_item_respuesta SET ponderacion = 0 WHERE id_pregunta = ? AND id_item_respuesta = ?", p1, si);
+        long tipoNuevo = id("INSERT INTO tipo_respuesta(nombre) VALUES (?) RETURNING id_tipo_respuesta", "Tipo nuevo " + sufijo);
+        long itemNuevoA = id("INSERT INTO item_respuesta(id_tipo_respuesta,orden,descripcion) VALUES (?,1,'A') RETURNING id_item_respuesta", tipoNuevo);
+        long itemNuevoB = id("INSERT INTO item_respuesta(id_tipo_respuesta,orden,descripcion) VALUES (?,2,'B') RETURNING id_item_respuesta", tipoNuevo);
+        var modificada = preguntas.modificar(p1, new ModificarPreguntaDTO("P1 " + sufijo,
+                "TEXTO MODIFICADO", "Nueva descripción", tipoNuevo, List.of(
+                new PonderacionItemDTO(itemNuevoA, BigDecimal.ZERO), new PonderacionItemDTO(itemNuevoB, BigDecimal.TEN))));
+        assertEquals(tipoNuevo, modificada.idTipoRespuesta());
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM pregunta_item_respuesta WHERE id_pregunta = ? AND id_item_respuesta IN (?,?)", Integer.class, p1, si, no));
+        assertEquals("TEXTO MODIFICADO", modificada.pregunta());
+        assertEquals(0, preguntas.obtener(p1).alternativas().getFirst().ponderacion().compareTo(BigDecimal.ZERO));
+        preguntas.eliminar(p1, "CONSULTOR_PRUEBA");
+        assertTrue(jdbc.queryForObject("SELECT eliminada FROM pregunta WHERE id_pregunta = ?", Boolean.class, p1));
+        assertEquals(1, preguntas.buscar(new BusquedaPreguntaDTO(nombreCompetencia, null, null)).size());
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM auditoria WHERE entidad_afectada = 'PREGUNTA' AND id_entidad = ? AND usuario = 'CONSULTOR_PRUEBA' AND accion = 'ELIMINAR' AND fecha_hora IS NOT NULL", Integer.class, p1));
+        assertEquals(2, jdbc.queryForObject("SELECT COUNT(*) FROM pregunta_item_respuesta WHERE id_pregunta = ?", Integer.class, p1));
         var q = cuestionarios.autenticar(new IngresoCuestionarioDTO("PP", documento,
                 creada.candidatos().getFirst().claveIngreso()));
         var estado = cuestionarios.iniciar(q.getId(), q.getCantidad_accesos());

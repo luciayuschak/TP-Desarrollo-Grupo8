@@ -28,4 +28,10 @@ public class PonderacionRespuestaDAOPostgres implements PonderacionRespuestaDAO 
                             .addValue("ponderacion", BigDecimal.valueOf(ponderacion.getPonderacion())));
         }
     }
+
+    @Override
+    public void eliminarPorPregunta(Long idPregunta) {
+        jdbc.update("DELETE FROM pregunta_item_respuesta WHERE id_pregunta = :id",
+                new MapSqlParameterSource("id", idPregunta));
+    }
 }

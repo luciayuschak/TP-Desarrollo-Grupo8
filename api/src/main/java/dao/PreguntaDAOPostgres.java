@@ -24,7 +24,7 @@ public class PreguntaDAOPostgres implements PreguntaDAO {
     @Override
     public List<Pregunta> buscar(String competencia, String factor, String nombrePregunta) {
         StringBuilder sql = new StringBuilder("""
-                SELECT p.id_pregunta, p.pregunta,
+                SELECT p.id_pregunta, p.nombre_pregunta, p.pregunta,
                        f.id_factor, f.nombre AS factor,
                        c.id_competencia, c.nombre AS competencia
                 FROM pregunta p
@@ -54,7 +54,7 @@ public class PreguntaDAOPostgres implements PreguntaDAO {
                     rs.getLong("id_competencia"), rs.getString("competencia")) {};
             var factorDominio = new Factor(rs.getLong("id_factor"),
                     rs.getString("factor"), competenciaDominio);
-            return new Pregunta(rs.getLong("id_pregunta"), rs.getString("pregunta"), factorDominio);
+            return new Pregunta(rs.getLong("id_pregunta"), rs.getString("nombre_pregunta"), rs.getString("pregunta"), factorDominio);
         });
     }
 
@@ -141,5 +141,78 @@ public class PreguntaDAOPostgres implements PreguntaDAO {
         if (id == null) throw new IllegalStateException("No se pudo obtener el ID de la pregunta.");
         pregunta.setId_pregunta(id.longValue());
         return pregunta;
+    }
+
+    @Override
+    public java.util.Optional<Pregunta> buscarPreguntaActivaPorId(Long id) {
+        var preguntas = new LinkedHashMap<Long, Pregunta>();
+        jdbc.query("""
+                SELECT p.id_pregunta, p.nombre_pregunta, p.pregunta, p.descripcion,
+                       f.id_factor, f.nombre AS factor, c.id_competencia, c.nombre AS competencia,
+                       t.id_tipo_respuesta, t.nombre AS tipo,
+                       i.id_item_respuesta, i.orden, i.descripcion AS opcion, pr.ponderacion
+                FROM pregunta p JOIN factor f ON f.id_factor = p.id_factor
+                JOIN competencia c ON c.id_competencia = f.id_competencia
+                JOIN tipo_respuesta t ON t.id_tipo_respuesta = p.id_tipo_respuesta
+                LEFT JOIN item_respuesta i ON i.id_tipo_respuesta = t.id_tipo_respuesta
+                LEFT JOIN pregunta_item_respuesta pr ON pr.id_pregunta = p.id_pregunta
+                    AND pr.id_item_respuesta = i.id_item_respuesta
+                WHERE p.id_pregunta = :id AND NOT p.eliminada AND NOT f.eliminado AND NOT c.eliminada
+                ORDER BY i.orden, i.id_item_respuesta
+                """, new MapSqlParameterSource("id", id), rs -> {
+            Pregunta pregunta = preguntas.get(id);
+            if (pregunta == null) {
+                var competencia = new Competencia(rs.getLong("id_competencia"), rs.getString("competencia"));
+                var factor = new Factor(rs.getLong("id_factor"), rs.getString("factor"), competencia);
+                var tipo = new domain.Tipo_respuesta(rs.getLong("id_tipo_respuesta"), rs.getString("tipo"), List.of());
+                pregunta = new Pregunta(rs.getString("nombre_pregunta"), rs.getString("pregunta"),
+                        rs.getString("descripcion"), factor, tipo, List.of());
+                pregunta.setId_pregunta(id);
+                preguntas.put(id, pregunta);
+            }
+            if (rs.getObject("id_item_respuesta") != null) {
+                var item = new Item_respuesta(rs.getLong("id_item_respuesta"), rs.getInt("orden"), rs.getString("opcion"));
+                var peso = rs.getBigDecimal("ponderacion");
+                pregunta.agregarPonderacion(new Ponderacion_respuesta(item, peso == null ? null : peso.doubleValue()));
+            }
+        });
+        return java.util.Optional.ofNullable(preguntas.get(id));
+    }
+
+    @Override
+    public boolean existeNombreEnFactorExcepto(Long idFactor, String nombre, Long idPregunta) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                SELECT EXISTS (SELECT 1 FROM pregunta WHERE id_factor = :factor AND NOT eliminada
+                AND id_pregunta <> :id AND lower(btrim(nombre_pregunta)) = lower(btrim(:valor)))
+                """, new MapSqlParameterSource("factor", idFactor).addValue("id", idPregunta).addValue("valor", nombre), Boolean.class));
+    }
+
+    @Override
+    public boolean existeTextoEnFactorExcepto(Long idFactor, String texto, Long idPregunta) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                SELECT EXISTS (SELECT 1 FROM pregunta WHERE id_factor = :factor AND NOT eliminada
+                AND id_pregunta <> :id AND lower(btrim(pregunta)) = lower(btrim(:valor)))
+                """, new MapSqlParameterSource("factor", idFactor).addValue("id", idPregunta).addValue("valor", texto), Boolean.class));
+    }
+
+    @Override
+    public void actualizar(Pregunta pregunta) {
+        int filas = jdbc.update("""
+                UPDATE pregunta SET nombre_pregunta = :nombre, pregunta = :texto,
+                    descripcion = :descripcion, id_tipo_respuesta = :tipo
+                WHERE id_pregunta = :id AND id_factor = :factor AND NOT eliminada
+                """, new MapSqlParameterSource("id", pregunta.getId_pregunta())
+                .addValue("factor", pregunta.getFactor().getId_factor())
+                .addValue("nombre", pregunta.getNombrePregunta()).addValue("texto", pregunta.getPregunta())
+                .addValue("descripcion", pregunta.getDescripcion())
+                .addValue("tipo", pregunta.getTipo_respuesta().getId_tipo_respuesta()));
+        if (filas != 1) throw new IllegalArgumentException("La pregunta ya no está disponible.");
+    }
+
+    @Override
+    public void eliminarLogicamente(Long idPregunta) {
+        int filas = jdbc.update("UPDATE pregunta SET eliminada = TRUE WHERE id_pregunta = :id AND NOT eliminada",
+                new MapSqlParameterSource("id", idPregunta));
+        if (filas != 1) throw new IllegalArgumentException("La pregunta ya no está disponible.");
     }
 }

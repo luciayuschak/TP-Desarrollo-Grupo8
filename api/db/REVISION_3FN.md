@@ -52,3 +52,7 @@ PlantillaAlta<D,R>.ejecutarAlta fija el orden: validar todas las omisiones -> ve
 ## Verificación
 
 Se analizaron las 18 tablas y los scripts del proyecto. Se comprobaron sintaxis Java y JSX, tipos de las clases modificadas mediante stubs de dependencias, 20 comprobaciones independientes de regresión y 14 nuevas comprobaciones de alta/búsqueda. Se agregaron pruebas JUnit/Mockito y de integración optativas. Maven, Spring Boot completo y PostgreSQL real no estuvieron disponibles en este entorno; se requieren pruebas locales antes del merge.
+
+## CU22 y CU23
+
+`cu23_auditoria.sql` crea la tabla de eventos de auditoría (usuario de sesión LDAP, fecha/hora, acción y referencia a la entidad). No requiere duplicar el usuario en los catálogos. El CU22 actualiza la pregunta y sus ponderaciones en una única transacción; el CU23 realiza la baja lógica y registra el evento en esa misma transacción. Ninguno modifica las fotografías de preguntas ni alternativas de cuestionarios existentes.

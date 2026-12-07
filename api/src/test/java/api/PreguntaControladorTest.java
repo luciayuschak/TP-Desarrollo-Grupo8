@@ -1,6 +1,7 @@
 package api;
 
 import dao.CompetenciaDAO;
+import dao.AuditoriaDAO;
 import dao.FactorDAO;
 import dao.ItemRespuestaDAO;
 import dao.PonderacionRespuestaDAO;
@@ -27,7 +28,7 @@ class PreguntaControladorTest {
                 "¿Qué es checked?", new Factor(1L, "Sintaxis", competencia))));
         when(competenciaDAO.listarNombresConFactoresActivos()).thenReturn(List.of("Java"));
         when(factorDAO.listarNombresActivos("Java")).thenReturn(List.of("Sintaxis"));
-        var controlador = new PreguntaControlador(new GestorPreguntas(dao, competenciaDAO, factorDAO, mock(TipoRespuestaDAO.class), mock(ItemRespuestaDAO.class), mock(PonderacionRespuestaDAO.class)));
+        var controlador = new PreguntaControlador(new GestorPreguntas(dao, competenciaDAO, factorDAO, mock(TipoRespuestaDAO.class), mock(ItemRespuestaDAO.class), mock(PonderacionRespuestaDAO.class), mock(AuditoriaDAO.class)));
         assertEquals("Sintaxis", controlador.buscar("Java", null, null).getFirst().factor());
         assertEquals(List.of("Java"), controlador.opcionesCompetencias());
         assertEquals(List.of("Sintaxis"), controlador.opcionesFactores("Java"));
@@ -35,9 +36,19 @@ class PreguntaControladorTest {
 
     @Test
     void devuelve400ParaFiltrosVacios() {
-        var controlador = new PreguntaControlador(new GestorPreguntas(mock(PreguntaDAO.class), mock(CompetenciaDAO.class), mock(FactorDAO.class), mock(TipoRespuestaDAO.class), mock(ItemRespuestaDAO.class), mock(PonderacionRespuestaDAO.class)));
+        var controlador = new PreguntaControlador(new GestorPreguntas(mock(PreguntaDAO.class), mock(CompetenciaDAO.class), mock(FactorDAO.class), mock(TipoRespuestaDAO.class), mock(ItemRespuestaDAO.class), mock(PonderacionRespuestaDAO.class), mock(AuditoriaDAO.class)));
         var error = assertThrows(IllegalArgumentException.class,
                 () -> controlador.buscar("", " ", null));
         assertEquals(HttpStatus.BAD_REQUEST, controlador.manejarFiltroInvalido(error).getStatusCode());
+    }
+
+    @Test
+    void bajaUsaUsuarioDeSesionYNoDelCliente() {
+        var gestor = mock(GestorPreguntas.class);
+        var request = new org.springframework.mock.web.MockHttpServletRequest();
+        request.getSession().setAttribute(SesionAutenticada.CONSULTOR, "CONSULTOR_REAL");
+        when(gestor.eliminar(3L, "CONSULTOR_REAL")).thenReturn("Eliminada");
+        assertEquals("Eliminada", new PreguntaControlador(gestor).eliminar(3L, request).get("mensaje"));
+        verify(gestor).eliminar(3L, "CONSULTOR_REAL");
     }
 }

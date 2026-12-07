@@ -1,6 +1,7 @@
 package gestores;
 
 import dao.CompetenciaDAO;
+import dao.AuditoriaDAO;
 import dao.FactorDAO;
 import dao.ItemRespuestaDAO;
 import dao.PonderacionRespuestaDAO;
@@ -33,7 +34,7 @@ class GestorPreguntasTest {
         tipoRespuestaDAO = mock(TipoRespuestaDAO.class);
         itemRespuestaDAO = mock(ItemRespuestaDAO.class);
         ponderacionDAO = mock(PonderacionRespuestaDAO.class);
-        gestor = new GestorPreguntas(dao, competenciaDAO, factorDAO, tipoRespuestaDAO, itemRespuestaDAO, ponderacionDAO);
+        gestor = new GestorPreguntas(dao, competenciaDAO, factorDAO, tipoRespuestaDAO, itemRespuestaDAO, ponderacionDAO, mock(AuditoriaDAO.class));
     }
 
     private static Pregunta pregunta() {

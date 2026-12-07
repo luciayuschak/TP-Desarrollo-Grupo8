@@ -2,13 +2,14 @@
 
 import { fetchConsultor } from '../autenticacion';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import EditorPregunta from './EditorPregunta';
 import Link from 'next/link';
 
 const URL_API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080';
 
-async function cargar(url) {
-  const respuesta = await fetchConsultor(url, { cache: 'no-store' });
+async function cargar(url, opciones = {}) {
+  const respuesta = await fetchConsultor(url, { cache: 'no-store', ...opciones });
   const datos = await respuesta.json().catch(() => ({}));
   if (!respuesta.ok) throw new Error(datos.error || `Error del servidor (${respuesta.status}).`);
   return datos;
@@ -27,6 +28,21 @@ export default function PaginaPreguntas() {
   const [error, setError] = useState('');
   const [cargando, setCargando] = useState(false);
   const [busquedaRealizada, setBusquedaRealizada] = useState(false);
+  const [editando, setEditando] = useState(null);
+  const [confirmacion, setConfirmacion] = useState(null);
+  const [mensajeBaja, setMensajeBaja] = useState('');
+  const [errorBaja, setErrorBaja] = useState('');
+  const [eliminando, setEliminando] = useState(false);
+  const ultimaBusqueda = useRef('');
+  const dialogo = useRef(null);
+
+  useEffect(() => {
+    if (confirmacion && !dialogo.current?.open) dialogo.current?.showModal();
+  }, [confirmacion]);
+
+  useEffect(() => {
+    if (mensajeBaja && !eliminando) dialogo.current?.querySelector('button')?.focus();
+  }, [mensajeBaja, eliminando]);
 
   useEffect(() => {
     let vigente = true;
@@ -64,6 +80,7 @@ export default function PaginaPreguntas() {
     setBusquedaRealizada(false);
     try {
       const resultado = await cargar(`${URL_API}/api/preguntas?${parametros}`);
+      ultimaBusqueda.current = parametros.toString();
       setPreguntas(resultado);
       setBusquedaRealizada(true);
     } catch (e) {
@@ -82,7 +99,46 @@ export default function PaginaPreguntas() {
     setSeleccionada(null);
     setError('');
     setBusquedaRealizada(false);
+    ultimaBusqueda.current = '';
   }
+
+  async function actualizarGrilla() {
+    setSeleccionada(null);
+    if (!ultimaBusqueda.current) return;
+    setCargando(true);
+    try {
+      setPreguntas(await cargar(`${URL_API}/api/preguntas?${ultimaBusqueda.current}`));
+    } catch (e) { setPreguntas([]); setError(e.message); }
+    finally { setCargando(false); }
+  }
+
+  function solicitarBaja() {
+    const pregunta = preguntas.find(p => p.idPregunta === seleccionada);
+    if (!pregunta) { setError('Seleccione una pregunta.'); return; }
+    setErrorBaja(''); setMensajeBaja(''); setConfirmacion(pregunta);
+  }
+
+  function cerrarBaja() {
+    if (eliminando) return;
+    dialogo.current?.close(); setConfirmacion(null); setMensajeBaja(''); setErrorBaja('');
+  }
+
+  async function eliminar() {
+    if (!confirmacion || eliminando || mensajeBaja) return;
+    setEliminando(true); setErrorBaja('');
+    try {
+      const respuesta = await cargar(`${URL_API}/api/preguntas/${confirmacion.idPregunta}`, { method: 'DELETE' });
+      setMensajeBaja(respuesta.mensaje);
+      setPreguntas(actual => actual.filter(p => p.idPregunta !== confirmacion.idPregunta));
+      await actualizarGrilla();
+    } catch (e) { setErrorBaja(e.message); }
+    finally { setEliminando(false); }
+  }
+
+  if (editando !== null) return <EditorPregunta id={editando} volver={actualizada => {
+    setEditando(null);
+    if (actualizada) actualizarGrilla();
+  }}/>;
 
   return (
     <main className="contenedor">
@@ -137,11 +193,24 @@ export default function PaginaPreguntas() {
           </table>
         </div>
         <div className="acciones acciones-resultados-catalogo">
-          <button type="button" disabled>Eliminar</button>
-          <button type="button" disabled>Modificar</button>
+          <button type="button" disabled={cargando || seleccionada === null} onClick={solicitarBaja}>Eliminar</button>
+          <button type="button" disabled={cargando || seleccionada === null} onClick={() => { setError(''); setEditando(seleccionada); }}>Modificar</button>
         </div>
         <div className="acciones pie-catalogo"><Link href="/gestion" className="boton-enlace">Salir</Link></div>
       </section>
+      <dialog ref={dialogo} className="dialogo-pregunta" aria-labelledby="titulo-baja"
+        onCancel={e => { e.preventDefault(); cerrarBaja(); }}
+        onKeyDown={e => { if (mensajeBaja && !eliminando) { e.preventDefault(); cerrarBaja(); } }}>
+        <h2 id="titulo-baja">{mensajeBaja ? 'Pregunta eliminada' : 'Advertencia'}</h2>
+        <p>{mensajeBaja || `Los datos de la pregunta ${confirmacion?.nombrePregunta || ''} serán eliminados del sistema.`}</p>
+        {errorBaja && <p className="error" role="alert">{errorBaja}</p>}
+        <div className="acciones pie-alta-catalogo">
+          {mensajeBaja ? <button type="button" className="principal" disabled={eliminando} onClick={cerrarBaja}>Aceptar</button> : <>
+            <button type="button" autoFocus disabled={eliminando} onClick={cerrarBaja}>Cancelar</button>
+            <button type="button" className="principal" disabled={eliminando} onClick={eliminar}>{eliminando ? 'Eliminando...' : 'Eliminar'}</button>
+          </>}
+        </div>
+      </dialog>
     </main>
   );
 }

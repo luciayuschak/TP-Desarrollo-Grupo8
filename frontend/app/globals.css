@@ -186,3 +186,15 @@ select:focus-visible { outline: 3px solid #9dbcf9; outline-offset: 2px; }
 @media (max-width: 700px) {
   .campos-factor-busqueda, .campos-factor-alta { grid-template-columns: 1fr; }
 }
+
+.campos-modificar-pregunta { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 18px 24px; margin-bottom: 24px; }
+.referencias-pregunta p { margin: 0 0 12px; overflow-wrap: anywhere; }
+.descripcion-modificar-pregunta { grid-column: 1 / -1; }
+.contador-pregunta { text-align: right; color: #647187; font-weight: 400; }
+.error-pregunta { white-space: pre-line; }
+.dialogo-pregunta { border: 1px solid #dce3ee; border-radius: 12px; padding: 24px; width: min(90vw, 540px); color: #192339; }
+.dialogo-pregunta::backdrop { background: rgba(25, 35, 57, .45); }
+.dialogo-pregunta h2 { margin-top: 0; }
+.dialogo-pregunta p { overflow-wrap: anywhere; }
+.dialogo-pregunta .acciones { margin-top: 24px; justify-content: space-between; }
+@media (max-width: 700px) { .campos-modificar-pregunta { grid-template-columns: 1fr; } }
