@@ -35,10 +35,19 @@ class AltaPreguntaTest {
         @Override public List<String> listarNombresConFactoresActivos() { return List.of(); }
         @Override public List<String> listarNombresActivos(String comp) { return List.of(); }
         @Override public List<Competencia> listarActivas() { return List.of(competencia); }
+        @Override public Optional<Competencia> buscarActivaPorId(Long id) {
+            return competencia.getId_competencia().equals(id) ? Optional.of(competencia) : Optional.empty();
+        }
         @Override public boolean existeCodigoCompetencia(Long codigo) { return false; }
         @Override public boolean existeNombreCompetencia(String nombre) { return false; }
         @Override public void guardarCompetencia(Competencia competencia) { throw new UnsupportedOperationException(); }
         @Override public List<Factor> buscarPorCompetencia(Long id) { return List.of(factor); }
+        @Override public List<Factor> listarActivos() { return List.of(factor); }
+        @Override public List<Integer> listarOrdenesOcupados(Long idCompetencia) { throw new UnsupportedOperationException(); }
+        @Override public boolean existeCodigo(Long codigo) { return factor.getId_factor().equals(codigo); }
+        @Override public boolean existeNombre(String nombre) { return factor.getNombre().equalsIgnoreCase(nombre); }
+        @Override public boolean existeOrden(Long idCompetencia, Integer nroOrden) { throw new UnsupportedOperationException(); }
+        @Override public void guardar(Factor factor) { throw new UnsupportedOperationException(); }
         @Override public List<Tipo_respuesta> listar() { return List.of(tipo); }
         @Override public List<Item_respuesta> buscarPorTipo(Long id) { return tipo.getItems(); }
         @Override public Optional<Factor> buscarPorId(Long id) { return id == 2 ? Optional.of(factor) : Optional.empty(); }

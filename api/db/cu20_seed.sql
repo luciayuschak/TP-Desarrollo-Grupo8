@@ -2,10 +2,10 @@ INSERT INTO competencia(nombre, descripcion) VALUES
     ('Programación Java', 'Conocimientos de Java'),
     ('Trabajo en equipo', 'Competencias de equipo');
 
-INSERT INTO factor(id_competencia, nombre) VALUES
-    ((SELECT id_competencia FROM competencia WHERE nombre='Programación Java'), 'Sintaxis'),
-    ((SELECT id_competencia FROM competencia WHERE nombre='Programación Java'), 'Colecciones'),
-    ((SELECT id_competencia FROM competencia WHERE nombre='Trabajo en equipo'), 'Comunicación');
+INSERT INTO factor(id_competencia, nombre, nro_orden) VALUES
+    ((SELECT id_competencia FROM competencia WHERE nombre='Programación Java'), 'Sintaxis', 1),
+    ((SELECT id_competencia FROM competencia WHERE nombre='Programación Java'), 'Colecciones', 2),
+    ((SELECT id_competencia FROM competencia WHERE nombre='Trabajo en equipo'), 'Comunicación', 1);
 
 INSERT INTO tipo_respuesta(nombre, descripcion) VALUES
     ('SI_NO', 'Alternativas binarias');

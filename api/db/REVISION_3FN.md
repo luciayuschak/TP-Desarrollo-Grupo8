@@ -14,7 +14,7 @@ En 3FN, para cada dependencia funcional no trivial X -> A, X debe ser superclave
 | puesto | codigo -> id_empresa, nombre, descripcion, eliminada; nombre normalizado único | Se agrega eliminada, faltante respecto del DER. No se implementa CU11. Los puestos eliminados no se ofrecen para nuevas evaluaciones; se conservan para informes históricos. |
 | competencia | id_competencia -> nombre, descripcion, eliminada | El código ingresado en CU13 ES el id_competencia (no se duplica). Índice único sobre nombre normalizado. No se inventa clasificación técnica/actitudinal: el CU13 solo solicita código/nombre/descripción. La clase base es concreta; se conservan ambas subclases. |
 | caracteristica_puesto | (codigo_puesto,id_competencia) -> ponderacion_competencia | Relación N:M; ponderación depende del par completo. Se valida 0..10 y se corrigen los valores exactos de la demo antigua. |
-| factor | id_factor -> id_competencia, nombre, descripcion, eliminado | No duplica el nombre de la competencia; CU17 pendiente. |
+| factor | id_factor -> id_competencia, nombre, descripcion, eliminado, nro_orden | No duplica el nombre de la competencia. CU17: nombre normalizado único y clave candidata (id_competencia, nro_orden). |
 | tipo_respuesta | id_tipo_respuesta -> nombre, descripcion | Catálogo independiente. |
 | item_respuesta | id_item_respuesta -> id_tipo_respuesta, orden, descripcion | No se repite el nombre del tipo. Revisar orden duplicado dentro de un tipo al desarrollar CU29. |
 | pregunta | id_pregunta -> id_factor, id_tipo_respuesta, nombre_pregunta, pregunta, descripcion, eliminada | La competencia se obtiene por el factor, no se duplica en el catálogo. |

@@ -38,7 +38,7 @@ class FlujoDAOTest {
         String sufijo = UUID.randomUUID().toString().substring(0, 8);
         String nombreCompetencia = "DAO " + sufijo;
         long competencia = id("INSERT INTO competencia(nombre) VALUES (?) RETURNING id_competencia", nombreCompetencia);
-        long factor = id("INSERT INTO factor(id_competencia,nombre) VALUES (?,?) RETURNING id_factor", competencia, "Factor " + sufijo);
+        long factor = id("INSERT INTO factor(id_competencia,nombre,nro_orden) VALUES (?,?,1) RETURNING id_factor", competencia, "Factor " + sufijo);
         long tipo = id("INSERT INTO tipo_respuesta(nombre) VALUES (?) RETURNING id_tipo_respuesta", "Tipo " + sufijo);
         long si = id("INSERT INTO item_respuesta(id_tipo_respuesta,orden,descripcion) VALUES (?,1,'SI') RETURNING id_item_respuesta", tipo);
         long no = id("INSERT INTO item_respuesta(id_tipo_respuesta,orden,descripcion) VALUES (?,2,'NO') RETURNING id_item_respuesta", tipo);
@@ -118,7 +118,7 @@ class FlujoDAOTest {
     void mismoMaximoRealConSorteosIndividualesYBloqueoDeCandidatos() {
         String sufijo = UUID.randomUUID().toString().substring(0, 8);
         long competencia = id("INSERT INTO competencia(nombre) VALUES (?) RETURNING id_competencia", "Modelo " + sufijo);
-        long factor = id("INSERT INTO factor(id_competencia,nombre) VALUES (?,?) RETURNING id_factor", competencia, "Factor " + sufijo);
+        long factor = id("INSERT INTO factor(id_competencia,nombre,nro_orden) VALUES (?,?,1) RETURNING id_factor", competencia, "Factor " + sufijo);
         long tipo = id("INSERT INTO tipo_respuesta(nombre) VALUES (?) RETURNING id_tipo_respuesta", "Tipo M " + sufijo);
         long a = id("INSERT INTO item_respuesta(id_tipo_respuesta,orden,descripcion) VALUES (?,1,'A') RETURNING id_item_respuesta", tipo);
         long b = id("INSERT INTO item_respuesta(id_tipo_respuesta,orden,descripcion) VALUES (?,2,'B') RETURNING id_item_respuesta", tipo);

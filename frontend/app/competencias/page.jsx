@@ -28,6 +28,7 @@ function validar(datos) {
 export default function GestionarCompetencias() {
   const [vista, setVista] = useState('lista');
   const [lista, setLista] = useState([]);
+  const [seleccionada, setSeleccionada] = useState(null);
   const [criterio, setCriterio] = useState('');
   const [busqueda, setBusqueda] = useState({ nombre: '' });
   const [datos, setDatos] = useState(vacio);
@@ -39,7 +40,7 @@ export default function GestionarCompetencias() {
   useEffect(() => {
     if (vista !== 'lista') return;
     let vigente = true;
-    setError(''); setOcupado(true);
+    setError(''); setOcupado(true); setSeleccionada(null);
     solicitar(`?${new URLSearchParams({ nombre: busqueda.nombre })}`)
       .then(resultado => { if (vigente) setLista(resultado); })
       .catch(e => { if (vigente) setError(e.message); })
@@ -82,16 +83,19 @@ export default function GestionarCompetencias() {
       </form>
       <h2 className="titulo-resultados-catalogo">Resultado de búsqueda</h2>
       {ocupado ? <p role="status">Cargando…</p> : <div className="tabla-scroll"><table>
-        <thead><tr><th>Código</th><th>Nombre de la competencia</th></tr></thead>
-        <tbody>{lista.map(c => <tr key={c.codigo}><td>{c.codigo}</td><td>{c.nombre}</td></tr>)}
-          {!lista.length && <tr><td colSpan={2}>No se encontraron competencias.</td></tr>}
+        <thead><tr><th className="columna-seleccion" aria-label="Seleccionar competencia"/><th>Código</th><th>Nombre de la competencia</th></tr></thead>
+        <tbody>{lista.map(c => <tr key={c.codigo} className={seleccionada === c.codigo ? 'elegida' : undefined}>
+          <td className="columna-seleccion"><input type="radio" name="competenciaSeleccionada" aria-label={`Seleccionar competencia ${c.codigo}`} checked={seleccionada === c.codigo} onChange={() => setSeleccionada(c.codigo)} /></td>
+          <td>{c.codigo}</td><td>{c.nombre}</td>
+        </tr>)}
+          {!lista.length && <tr><td colSpan={3}>No se encontraron competencias.</td></tr>}
         </tbody>
       </table></div>}
       <div className="acciones acciones-resultados-catalogo">
         <button type="button" disabled>Eliminar</button>
         <button type="button" disabled>Modificar</button>
       </div>
-      <div className="acciones pie-catalogo"><Link href="/" className="boton-enlace">Salir</Link></div>
+      <div className="acciones pie-catalogo"><Link href="/gestion" className="boton-enlace">Salir</Link></div>
     </section>}
     {vista === 'alta' && <form className="panel alta-puesto" onSubmit={aceptar} noValidate>
       <fieldset disabled={ocupado}>

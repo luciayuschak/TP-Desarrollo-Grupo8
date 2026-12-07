@@ -111,4 +111,25 @@ class GestorPuestoTest {
         assertEquals(10L, gestor.listarOpciones().empresas().getFirst().id());
         assertEquals(1L, gestor.listarOpciones().competencias().getFirst().id());
     }
+    @Test
+    void buscaPorContieneCombinandoCriteriosYExcluyeEliminados() {
+        var empresa = new Empresa(10L, "COMPAÑÍA DEMO");
+        when(puestos.listarOpciones()).thenReturn(List.of(
+                new Puesto(12, "ANÁLISIS", empresa),
+                new Puesto(123, "ANÁLISIS DE DATOS", empresa),
+                new Puesto(12556, "PROGRAMACIÓN", empresa),
+                new Puesto(129, "ANÁLISIS", "", empresa, true),
+                new Puesto(45, "ANÁLISIS", empresa)));
+        assertEquals(List.of(12, 123), gestor.buscarPuestos("12", "analisis", "compania")
+                .stream().map(dto.PuestoOpcionDTO::codigo).toList());
+        assertEquals(3, gestor.buscarPuestos("12", null, null).size());
+        assertEquals(3, gestor.buscarPuestos(null, "analisis", "DEMO").size());
+        assertTrue(gestor.buscarPuestos("99", null, null).isEmpty());
+    }
+
+    @Test
+    void rechazaBusquedaSinCriterios() {
+        assertThrows(IllegalArgumentException.class, () -> gestor.buscarPuestos("", " ", null));
+        verifyNoInteractions(puestos);
+    }
 }

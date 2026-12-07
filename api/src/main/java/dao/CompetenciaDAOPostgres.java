@@ -2,6 +2,7 @@ package dao;
 
 import domain.Competencia;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -32,6 +33,16 @@ public class CompetenciaDAOPostgres implements CompetenciaDAO {
                 """, new MapSqlParameterSource(),
                 (rs, i) -> new Competencia(rs.getLong("id_competencia"), rs.getString("nombre"), rs.getString("descripcion")));
     }
+    @Override
+    public Optional<Competencia> buscarActivaPorId(Long id) {
+        return jdbc.query("""
+                SELECT id_competencia, nombre, descripcion FROM competencia
+                WHERE id_competencia = :id AND eliminada = FALSE
+                """, new MapSqlParameterSource("id", id),
+                (rs, i) -> new Competencia(rs.getLong("id_competencia"), rs.getString("nombre"), rs.getString("descripcion")))
+                .stream().findFirst();
+    }
+
     @Override
     public boolean existeCodigoCompetencia(Long codigo) {
         return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM competencia WHERE id_competencia = :codigo)",

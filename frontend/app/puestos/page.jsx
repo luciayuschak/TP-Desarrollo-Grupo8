@@ -6,6 +6,8 @@ import { API, fetchConsultor } from '../autenticacion';
 import { prepararSonido, sonar } from '../alerta';
 
 const BASE = `${API}/api/puestos`;
+const filtrosVacios = () => ({ codigo: '', nombre: '', empresa: '' });
+const opcionesUnicas = (puestos, campo) => [...new Set(puestos.map(p => String(p[campo])))];
 const vacio = () => ({ codigo: '', nombre: '', descripcion: '', idEmpresa: '', caracteristicas: [{ idCompetencia: '', ponderacion: '' }] });
 
 async function solicitar(ruta = '', opciones = {}) {
@@ -39,6 +41,11 @@ function validar(datos) {
 export default function GestionarPuestos() {
   const [vista, setVista] = useState('lista');
   const [lista, setLista] = useState([]);
+  const [catalogo, setCatalogo] = useState([]);
+  const [filtros, setFiltros] = useState(filtrosVacios);
+  const [busqueda, setBusqueda] = useState(null);
+  const [altaRealizada, setAltaRealizada] = useState(false);
+  const [puestoSeleccionado, setPuestoSeleccionado] = useState(null);
   const [opciones, setOpciones] = useState(null);
   const [datos, setDatos] = useState(vacio);
   const [creado, setCreado] = useState(null);
@@ -51,13 +58,33 @@ export default function GestionarPuestos() {
     if (vista !== 'lista') return;
     let vigente = true;
     setOcupado(true);
-    solicitar().then(puestos => { if (vigente) setLista(puestos); })
+    setPuestoSeleccionado(null);
+    const cargar = async () => {
+      const puestos = await solicitar();
+      const resultados = busqueda
+        ? await solicitar(`?${new URLSearchParams(busqueda)}`)
+        : altaRealizada ? puestos : [];
+      if (vigente) { setCatalogo(puestos); setLista(resultados); }
+    };
+    cargar()
       .catch(e => { if (vigente) setError(e.message); })
       .finally(() => { if (vigente) setOcupado(false); });
     return () => { vigente = false; };
-  }, [vista]);
+  }, [vista, busqueda, altaRealizada]);
 
   useEffect(() => { if (vista === 'alta') codigoRef.current?.focus(); }, [vista]);
+
+  function buscar(evento) {
+    evento.preventDefault();
+    if (ocupado) return;
+    if (!Object.values(filtros).some(Boolean)) {
+      setError('Se debe seleccionar al menos uno de los campos de búsqueda.');
+      sonar(prepararSonido());
+      return;
+    }
+    setError('');
+    setBusqueda({ ...filtros });
+  }
 
   async function nuevo() {
     if (ocupado) return;
@@ -92,7 +119,7 @@ export default function GestionarPuestos() {
       const puesto = await solicitar('', { method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ...datos, codigo: Number(datos.codigo), idEmpresa: Number(datos.idEmpresa),
           caracteristicas: datos.caracteristicas.map(c => ({ idCompetencia: Number(c.idCompetencia), ponderacion: Number(c.ponderacion) })) }) });
-      setCreado(puesto); setVista('exito'); sonido?.close().catch(() => {});
+      setCreado(puesto); setAltaRealizada(true); setVista('exito'); sonido?.close().catch(() => {});
     } catch (e) { setError(e.message); sonar(sonido); }
     finally { setOcupado(false); }
   }
@@ -101,20 +128,39 @@ export default function GestionarPuestos() {
     <header className="cabecera"><h1>{vista === 'lista' ? 'Gestionar puestos' : 'Dar de alta puesto'}</h1></header>
     {error && <p className="panel error error-puesto" role="alert">{error}</p>}
     {vista === 'lista' && <section className="panel">
-      <div className="acciones acciones-puestos acciones-busqueda-catalogo">
-        <button type="button" disabled={ocupado} className="principal" onClick={nuevo}>Nuevo</button>
-        <button type="button" disabled>Buscar</button>
-      </div>
+      <form className="busqueda-catalogo" onSubmit={buscar}>
+        <div className="campos">
+          {[
+            ['codigo', 'Código', 'Seleccione código...'],
+            ['nombre', 'Nombre del puesto', 'Seleccione nombre...'],
+            ['empresa', 'Empresa', 'Seleccione empresa...']
+          ].map(([campo, etiqueta, placeholder]) => <label key={campo}>{etiqueta}
+            <select value={filtros[campo]} disabled={ocupado} onChange={e => setFiltros(f => ({ ...f, [campo]: e.target.value }))}>
+              <option value="">{placeholder}</option>
+              {opcionesUnicas(catalogo, campo).sort((a, b) => a.localeCompare(b, 'es', { numeric: true })).map(valor => <option key={valor} value={valor}>{valor}</option>)}
+            </select>
+          </label>)}
+        </div>
+        <div className="acciones acciones-busqueda-catalogo">
+          <button type="button" disabled={ocupado} className="principal" onClick={nuevo}>Nuevo</button>
+          <button type="submit" disabled={ocupado}>Buscar</button>
+        </div>
+      </form>
       <h2 className="titulo-resultados-catalogo">Resultado de búsqueda</h2>
       {ocupado ? <p role="status">Cargando…</p> : <div className="tabla-scroll"><table>
-        <thead><tr><th>Código</th><th>Nombre del puesto</th><th>Empresa</th></tr></thead>
-        <tbody>{lista.map(p => <tr key={p.codigo}><td>{p.codigo}</td><td>{p.nombre}</td><td>{p.empresa}</td></tr>)}</tbody>
+        <thead><tr><th className="columna-seleccion" aria-label="Seleccionar puesto"/><th>Código</th><th>Nombre del puesto</th><th>Empresa</th></tr></thead>
+        <tbody>{lista.map(p => <tr key={p.codigo} className={puestoSeleccionado === p.codigo ? 'elegida' : undefined}>
+          <td className="columna-seleccion"><input type="radio" name="puestoSeleccionado" aria-label={`Seleccionar puesto ${p.codigo}`} checked={puestoSeleccionado === p.codigo} onChange={() => setPuestoSeleccionado(p.codigo)} /></td>
+          <td>{p.codigo}</td><td>{p.nombre}</td><td>{p.empresa}</td>
+        </tr>)}
+          {!lista.length && <tr><td colSpan={4}>{busqueda ? 'No se encontraron puestos.' : 'Seleccione los criterios de búsqueda.'}</td></tr>}
+        </tbody>
       </table></div>}
       <div className="acciones acciones-resultados-catalogo">
         <button type="button" disabled>Eliminar</button>
         <button type="button" disabled>Modificar</button>
       </div>
-      <div className="acciones pie-catalogo"><Link href="/" className="boton-enlace">Salir</Link></div>
+      <div className="acciones pie-catalogo"><Link href="/gestion" className="boton-enlace">Salir</Link></div>
     </section>}
     {vista === 'alta' && opciones && <form className="panel alta-puesto" onSubmit={aceptar} noValidate>
       <fieldset disabled={ocupado}>

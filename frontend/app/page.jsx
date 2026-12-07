@@ -9,9 +9,7 @@ import CampoSecreto from './CampoSecreto';
 
 const opciones = [
   { ruta: '/importar-candidatos', titulo: 'Importar candidatos' },
-  { ruta: '/puestos', titulo: 'Gestionar puestos' },
-  { ruta: '/competencias', titulo: 'Gestionar competencias' },
-  { ruta: '/preguntas', titulo: 'Gestionar preguntas' },
+  { ruta: '/gestion', titulo: 'Gestión' },
   { ruta: '/orden-merito', titulo: 'Emitir orden de mérito' },
   { ruta: '/evaluar-candidatos', titulo: 'Evaluar candidatos' }
 ];

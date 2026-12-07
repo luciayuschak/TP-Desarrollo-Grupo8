@@ -88,12 +88,10 @@ export default function PaginaPreguntas() {
     <main className="contenedor">
       <header className="cabecera">
         <h1>Gestionar preguntas</h1>
-        <Link href="/" className="boton-enlace">Volver al menú principal</Link>
       </header>
 
-      <section className="panel" aria-labelledby="criterios">
-        <h2 id="criterios">Criterios de búsqueda</h2>
-        <form onSubmit={buscar}>
+      <section className="panel">
+        <form className="busqueda-catalogo" onSubmit={buscar} aria-label="Criterios de búsqueda">
           <div className="campos">
             <label>Competencia
               <select value={competencia} disabled={cargandoOpciones} onChange={e => {
@@ -114,43 +112,35 @@ export default function PaginaPreguntas() {
               <input maxLength={40} value={nombrePregunta} onChange={e => setNombrePregunta(e.target.value)} placeholder="Ej.: J1" />
             </label>
           </div>
-          <div className="acciones">
-            <button className="principal" type="submit" disabled={cargando}>
-              {cargando ? 'Buscando…' : 'Buscar'}
-            </button>
-            <button type="button" onClick={cancelar}>Limpiar</button>
-            <Link className="boton-enlace" href="/">Salir</Link>
-            <Link className="boton-enlace" href="/preguntas/nueva">Nuevo</Link>
+          <div className="acciones acciones-busqueda-catalogo">
+            <button type="button" onClick={cancelar} disabled={cargando}>Limpiar</button>
+            <Link className="boton-enlace principal" href="/preguntas/nueva">Nuevo</Link>
+            <button type="submit" disabled={cargando}>{cargando ? 'Buscando…' : 'Buscar'}</button>
           </div>
           {error && <p className="error" role="alert">{error}</p>}
         </form>
-      </section>
-
-      <section className="panel" aria-labelledby="resultados">
-        <h2 id="resultados">Resultados</h2>
-        {busquedaRealizada && (
-          <>
-            <div className="tabla-scroll">
-              <table>
-                <thead><tr><th>Elegir</th><th>Competencia</th><th>Factor</th><th>Pregunta</th></tr></thead>
-                <tbody>
-                  {preguntas.map(p => (
-                    <tr key={p.idPregunta} className={seleccionada === p.idPregunta ? 'elegida' : ''}>
-                      <td><input type="radio" name="seleccion" aria-label={`Seleccionar pregunta ${p.idPregunta}`} checked={seleccionada === p.idPregunta} onChange={() => setSeleccionada(p.idPregunta)} /></td>
-                      <td>{p.competencia}</td>
-                      <td>{p.factor}</td>
-                      <td>{p.pregunta}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <div className="acciones">
-              <button type="button" disabled>Modificar</button>
-              <button type="button" disabled>Eliminar</button>
-            </div>
-          </>
-        )}
+        <h2 id="resultados" className="titulo-resultados-catalogo">Resultado de búsqueda</h2>
+        <div className="tabla-scroll">
+          <table aria-labelledby="resultados">
+            <thead><tr><th className="columna-seleccion" aria-label="Seleccionar pregunta"/><th>Competencia</th><th>Factor</th><th>Pregunta</th></tr></thead>
+            <tbody>
+              {preguntas.map(p => (
+                <tr key={p.idPregunta} className={seleccionada === p.idPregunta ? 'elegida' : ''}>
+                  <td className="columna-seleccion"><input type="radio" name="seleccion" aria-label={`Seleccionar pregunta ${p.idPregunta}`} checked={seleccionada === p.idPregunta} disabled={cargando} onChange={() => setSeleccionada(p.idPregunta)} /></td>
+                  <td>{p.competencia}</td>
+                  <td>{p.factor}</td>
+                  <td>{p.pregunta}</td>
+                </tr>
+              ))}
+              {!preguntas.length && <tr><td colSpan={4}>{cargando ? 'Buscando…' : busquedaRealizada ? 'No se encontraron preguntas.' : 'Seleccione los criterios de búsqueda.'}</td></tr>}
+            </tbody>
+          </table>
+        </div>
+        <div className="acciones acciones-resultados-catalogo">
+          <button type="button" disabled>Eliminar</button>
+          <button type="button" disabled>Modificar</button>
+        </div>
+        <div className="acciones pie-catalogo"><Link href="/gestion" className="boton-enlace">Salir</Link></div>
       </section>
     </main>
   );

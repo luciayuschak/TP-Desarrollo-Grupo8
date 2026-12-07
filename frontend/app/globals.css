@@ -176,3 +176,13 @@ select:focus-visible { outline: 3px solid #9dbcf9; outline-offset: 2px; }
 .acciones-resultados-catalogo { margin-top: 18px; }
 .pie-catalogo { justify-content: flex-start; margin-top: 20px; }
 .pie-alta-catalogo { justify-content: space-between; margin-top: 24px; }
+
+.columna-seleccion { width: 48px; text-align: center; }
+.columna-seleccion input[type="radio"] { width: 18px; height: 18px; margin: 0; vertical-align: middle; accent-color: #2753a1; cursor: pointer; }
+
+.campos-factor-busqueda { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.campos-factor-alta { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ordenes-factor { margin: 14px 0 0; color: #475569; font-size: 14px; overflow-wrap: anywhere; }
+@media (max-width: 700px) {
+  .campos-factor-busqueda, .campos-factor-alta { grid-template-columns: 1fr; }
+}

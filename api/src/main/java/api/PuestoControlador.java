@@ -20,7 +20,12 @@ public class PuestoControlador {
     public PuestoControlador(GestorPuesto gestor) { this.gestor = gestor; }
 
     @GetMapping
-    public List<PuestoOpcionDTO> listar() { return gestor.listarPuestos(); }
+    public List<PuestoOpcionDTO> listar(@RequestParam(name = "codigo", required = false) String codigo,
+                                        @RequestParam(name = "nombre", required = false) String nombre,
+                                        @RequestParam(name = "empresa", required = false) String empresa) {
+        if (codigo == null && nombre == null && empresa == null) return gestor.listarPuestos();
+        return gestor.buscarPuestos(codigo, nombre, empresa);
+    }
 
     @GetMapping("/opciones")
     public OpcionesPuestoDTO opciones() { return gestor.listarOpciones(); }

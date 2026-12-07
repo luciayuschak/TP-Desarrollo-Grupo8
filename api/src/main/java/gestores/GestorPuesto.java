@@ -13,6 +13,7 @@ import dto.OpcionesPuestoDTO;
 import dto.PuestoDTO;
 import dto.PuestoOpcionDTO;
 import java.math.BigDecimal;
+import java.text.Normalizer;
 import java.util.HashSet;
 import java.util.List;
 import java.util.function.Function;
@@ -46,6 +47,24 @@ public class GestorPuesto extends PlantillaAlta<AltaPuestoDTO, PuestoDTO> {
     @Transactional(readOnly = true)
     public List<PuestoOpcionDTO> listarPuestos() {
         return puestos.listarOpciones().stream().filter(p -> !p.isEliminada()).map(p -> new PuestoOpcionDTO(p.getCodigo(), p.getNombre(), p.getEmpresa().getNombre())).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<PuestoOpcionDTO> buscarPuestos(String codigo, String nombre, String empresa) {
+        if (vacio(codigo) && vacio(nombre) && vacio(empresa))
+            throw new IllegalArgumentException("Se debe seleccionar al menos uno de los campos de búsqueda.");
+        return listarPuestos().stream()
+                .filter(p -> contiene(String.valueOf(p.codigo()), codigo)
+                        && contiene(p.nombre(), nombre) && contiene(p.empresa(), empresa))
+                .toList();
+    }
+
+    private static boolean contiene(String texto, String criterio) {
+        return vacio(criterio) || normalizarBusqueda(texto).contains(normalizarBusqueda(criterio));
+    }
+
+    private static String normalizarBusqueda(String texto) {
+        return Normalizer.normalize(normalizar(texto), Normalizer.Form.NFD).replaceAll("\\p{M}+", "");
     }
 
     @Transactional
