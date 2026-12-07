@@ -23,7 +23,6 @@ import dto.ResultadoEvaluacionDTO;
 import dto.SolicitudEvaluacionDTO;
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -81,7 +80,7 @@ public class GestorEvaluacion {
     }
 
     public List<PuestoOpcionDTO> listarPuestos() {
-        return puestos.listarOpciones().stream()
+        return puestos.listarOpciones().stream().filter(p -> !p.isEliminada())
                 .map(p -> new PuestoOpcionDTO(p.getCodigo(), p.getNombre(), p.getEmpresa().getNombre()))
                 .toList();
     }
@@ -158,14 +157,16 @@ public class GestorEvaluacion {
                 .filter(p -> idsCompetencias.contains(p.getFactor().getCompetencia().getId_competencia()))
                 .toList(), ALEATORIO);
 
-        String fechaNombre = LocalDateTime.now().format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss"));
-
-        String nombrePuesto = puesto.getNombre();
-        int maximoNombrePuesto = 150 - "Evaluación  ".length() - fechaNombre.length();
-        if (nombrePuesto.length() > maximoNombrePuesto)
-            nombrePuesto = nombrePuesto.substring(0, maximoNombrePuesto);
-        String nombreEvaluacion = "Evaluación " + nombrePuesto + " " + fechaNombre;
-        var evaluacion = new Evaluacion(nombreEvaluacion, puesto);
+        String nombreEvaluacion = solicitud.nombre() == null ? "" : solicitud.nombre().strip();
+        if (nombreEvaluacion.isEmpty()) {
+            nombreEvaluacion = "Evaluación de " + puesto.getNombre();
+            if (nombreEvaluacion.length() > 150) nombreEvaluacion = nombreEvaluacion.substring(0, 150);
+        }
+        if (nombreEvaluacion.length() > 150) throw new IllegalArgumentException("El nombre de la evaluación admite hasta 150 caracteres.");
+        String descripcion = solicitud.descripcion() == null ? "" : solicitud.descripcion().strip();
+        if (descripcion.length() > 2000) throw new IllegalArgumentException("La descripción de la evaluación admite hasta 2000 caracteres.");
+        var evaluacion = new Evaluacion(nombreEvaluacion, descripcion.isEmpty() ? null : descripcion,
+                LocalDateTime.now(), puesto);
         Map<Integer, String> clavesPorCandidato = solicitud.candidatos().stream()
                 .collect(Collectors.toMap(CandidatoEvaluacionDTO::nroCandidato,
                         CandidatoEvaluacionDTO::claveIngreso));
@@ -198,12 +199,13 @@ public class GestorEvaluacion {
                         .thenComparing(CandidatoEvaluacionDTO::nombre)
                         .thenComparing(CandidatoEvaluacionDTO::nroCandidato)).toList();
         return new ResultadoEvaluacionDTO(evaluacion.getId_evaluacion(), evaluacion.getNombre(),
-                puesto.getNombre(), puesto.getEmpresa().getNombre(), resultado, modeloComun.puntajeMaximo());
+                puesto.getNombre(), puesto.getEmpresa().getNombre(), resultado, modeloComun.puntajeMaximo(),
+                evaluacion.getDescripcion(), evaluacion.getFecha_inicio());
     }
 
     private Puesto obtenerPuestoDominio(Integer codigo) {
         if (codigo == null) throw new IllegalArgumentException("Se debe seleccionar un puesto.");
-        return puestos.buscar(codigo, null, null).stream().findFirst()
+        return puestos.buscar(codigo, null, null).stream().filter(p -> !p.isEliminada()).findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("No existe el puesto seleccionado."));
     }
 

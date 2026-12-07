@@ -5,6 +5,7 @@ import domain.Enum_estado_cuestionario;
 import dto.EstadoCuestionarioDTO;
 import gestores.GestorAutenticacion;
 import gestores.GestorCuestionario;
+import gestores.GestorPuesto;
 import dao.DirectorioConsultores;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -23,6 +24,7 @@ class AutenticacionControladorTest {
     private MockMvc mvc;
     private DirectorioConsultores ldap;
     private GestorCuestionario cuestionarios;
+    private GestorPuesto puestos;
 
     @RestController
     static class OperacionConsultor {
@@ -34,14 +36,16 @@ class AutenticacionControladorTest {
     void preparar() {
         ldap = mock(DirectorioConsultores.class);
         cuestionarios = mock(GestorCuestionario.class);
+        puestos = mock(GestorPuesto.class);
         mvc = MockMvcBuilders.standaloneSetup(new AutenticacionControlador(new GestorAutenticacion(ldap)),
-                        new CuestionarioControlador(cuestionarios), new OperacionConsultor())
+                        new CuestionarioControlador(cuestionarios), new OperacionConsultor(), new PuestoControlador(puestos))
                 .addInterceptors(new AutorizacionInterceptor()).build();
     }
 
     @Test
     void sinAutenticacionNoPuedeConsultar() throws Exception {
         mvc.perform(get("/api/prueba-consultor")).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/puestos").contentType("application/json").content("{}")).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/cuestionario/actual")).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/autenticacion/sesion")).andExpect(status().isUnauthorized());
     }
@@ -55,6 +59,8 @@ class AutenticacionControladorTest {
         var sesion = (MockHttpSession) respuesta.getRequest().getSession(false);
         assertNotNull(sesion);
         mvc.perform(get("/api/prueba-consultor").session(sesion)).andExpect(status().isOk());
+        when(puestos.listarPuestos()).thenReturn(java.util.List.of());
+        mvc.perform(get("/api/puestos").session(sesion)).andExpect(status().isOk());
         mvc.perform(get("/api/autenticacion/sesion").session(sesion)).andExpect(jsonPath("$.usuario").value("CONSULTOR"));
         mvc.perform(get("/api/cuestionario/actual").session(sesion)).andExpect(status().isForbidden());
         mvc.perform(post("/api/autenticacion/salir").session(sesion)).andExpect(status().isNoContent());
@@ -89,6 +95,8 @@ class AutenticacionControladorTest {
         assertNotNull(sesion);
         mvc.perform(get("/api/autenticacion/sesion").session(sesion)).andExpect(jsonPath("$.perfil").value("CANDIDATO"));
         mvc.perform(get("/api/prueba-consultor").session(sesion)).andExpect(status().isForbidden());
+        mvc.perform(post("/api/puestos").session(sesion).contentType("application/json").content("{}")).andExpect(status().isForbidden());
+        verifyNoInteractions(puestos);
         mvc.perform(get("/api/cuestionario/actual").session(sesion)).andExpect(status().isOk());
         verify(cuestionarios, times(1)).autenticar(any());
         verify(cuestionarios).ver(1L, 1);

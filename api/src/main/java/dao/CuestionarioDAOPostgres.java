@@ -44,7 +44,8 @@ public class CuestionarioDAOPostgres implements CuestionarioDAO {
                    q.tiempo_max_activo_segundos, q.tiempo_max_segundos,
                    q.hash_clave_ingreso, c.nro_candidato,
                    u.nombre, u.apellido, u.documento, u.tipo_documento,
-                   ev.id_evaluacion, ev.nombre AS evaluacion_nombre,
+                   ev.id_evaluacion, ev.nombre AS evaluacion_nombre, ev.descripcion AS evaluacion_descripcion,
+                   ev.fecha_inicio AS evaluacion_inicio,
                    p.codigo AS codigo_puesto, p.nombre AS puesto_nombre,
                    em.id_empresa, em.nombre AS empresa_nombre
             FROM cuestionario q
@@ -65,7 +66,8 @@ public class CuestionarioDAOPostgres implements CuestionarioDAO {
         Candidato candidato = new Candidato(rs.getInt("nro_candidato"), usuario);
         Puesto puesto = new Puesto(rs.getInt("codigo_puesto"), rs.getString("puesto_nombre"),
                 new Empresa(rs.getLong("id_empresa"), rs.getString("empresa_nombre")));
-        Evaluacion evaluacion = new Evaluacion(rs.getString("evaluacion_nombre"), puesto);
+        Evaluacion evaluacion = new Evaluacion(rs.getString("evaluacion_nombre"), rs.getString("evaluacion_descripcion"),
+                fecha(rs.getTimestamp("evaluacion_inicio")), puesto);
         evaluacion.setId_evaluacion(rs.getLong("id_evaluacion"));
         return new Cuestionario(rs.getLong("id_cuestionario"),
                 Enum_estado_cuestionario.valueOf(rs.getString("estado_cuestionario")),

@@ -26,13 +26,18 @@ public class CandidatoDAOPostgres implements CandidatoDAO {
     private static Candidato mapearCandidato(java.sql.ResultSet rs) throws java.sql.SQLException {
         var usuario = new Usuario(rs.getString("nombre"), rs.getString("apellido"),
                 rs.getString("documento"), Enum_tipo_documento.valueOf(rs.getString("tipo_documento")));
-        return new Candidato(rs.getInt("nro_candidato"), usuario);
+        String genero = rs.getString("genero");
+        return new Candidato(rs.getInt("nro_candidato"), usuario,
+                rs.getObject("fecha_de_nacimiento", LocalDate.class), genero == null ? null : genero.charAt(0),
+                rs.getString("nacionalidad"), rs.getString("email"), rs.getString("escolaridad"),
+                rs.getBoolean("eliminado"), rs.getString("contacto"));
     }
 
     @Override
     public List<Candidato> buscarCandidatos(String apellido, String nombre, Integer numero) {
         var sql = new StringBuilder("""
-                SELECT c.nro_candidato, u.nombre, u.apellido, u.tipo_documento, u.documento
+                SELECT c.nro_candidato, u.nombre, u.apellido, u.tipo_documento, u.documento,
+                       c.fecha_de_nacimiento, c.genero, c.nacionalidad, c.email, c.escolaridad, c.eliminado, c.contacto
                 FROM candidato c JOIN usuario_sistema u ON u.id_usuario = c.id_usuario
                 WHERE NOT c.eliminado
                 """);
@@ -66,7 +71,8 @@ public class CandidatoDAOPostgres implements CandidatoDAO {
     public List<Candidato> buscarPorNumeros(List<Integer> numeros) {
         if (numeros.isEmpty()) return List.of();
         return jdbc.query("""
-                SELECT c.nro_candidato, u.nombre, u.apellido, u.tipo_documento, u.documento
+                SELECT c.nro_candidato, u.nombre, u.apellido, u.tipo_documento, u.documento,
+                       c.fecha_de_nacimiento, c.genero, c.nacionalidad, c.email, c.escolaridad, c.eliminado, c.contacto
                 FROM candidato c JOIN usuario_sistema u ON u.id_usuario = c.id_usuario
                 WHERE c.nro_candidato IN (:numeros) AND NOT c.eliminado
                 ORDER BY u.apellido, u.nombre, c.nro_candidato
@@ -78,7 +84,8 @@ public class CandidatoDAOPostgres implements CandidatoDAO {
     public List<Candidato> bloquearYBuscarCandidatos(List<Integer> numeros) {
         if (numeros.isEmpty()) return List.of();
         return jdbc.query("""
-                SELECT c.nro_candidato, u.nombre, u.apellido, u.tipo_documento, u.documento
+                SELECT c.nro_candidato, u.nombre, u.apellido, u.tipo_documento, u.documento,
+                       c.fecha_de_nacimiento, c.genero, c.nacionalidad, c.email, c.escolaridad, c.eliminado, c.contacto
                 FROM candidato c JOIN usuario_sistema u ON u.id_usuario = c.id_usuario
                 WHERE c.nro_candidato IN (:numeros) AND NOT c.eliminado
                 ORDER BY c.nro_candidato FOR UPDATE OF c
@@ -90,7 +97,8 @@ public class CandidatoDAOPostgres implements CandidatoDAO {
     public List<Candidato> buscarConCuestionarioPendiente(List<Integer> numeros) {
         if (numeros.isEmpty()) return List.of();
         return jdbc.query("""
-                SELECT DISTINCT c.nro_candidato, u.nombre, u.apellido, u.tipo_documento, u.documento
+                SELECT DISTINCT c.nro_candidato, u.nombre, u.apellido, u.tipo_documento, u.documento,
+                       c.fecha_de_nacimiento, c.genero, c.nacionalidad, c.email, c.escolaridad, c.eliminado, c.contacto
                 FROM candidato c JOIN usuario_sistema u ON u.id_usuario = c.id_usuario
                 JOIN cuestionario q ON q.nro_candidato = c.nro_candidato
                 WHERE c.nro_candidato IN (:numeros)
@@ -121,18 +129,10 @@ public class CandidatoDAOPostgres implements CandidatoDAO {
     public Optional<Candidato> buscarParaImportacion(Integer numero) {
         return jdbc.query("""
                 SELECT c.nro_candidato, u.nombre, u.apellido, u.tipo_documento, u.documento,
-                       c.fecha_de_nacimiento, c.genero, c.nacionalidad, c.email, c.escolaridad, c.eliminado
+                       c.fecha_de_nacimiento, c.genero, c.nacionalidad, c.email, c.escolaridad, c.eliminado, c.contacto
                 FROM candidato c JOIN usuario_sistema u ON u.id_usuario = c.id_usuario
                 WHERE c.nro_candidato = :numero FOR UPDATE OF c, u
-                """, new MapSqlParameterSource("numero", numero), (rs, fila) -> {
-            var usuario = new Usuario(rs.getString("nombre"), rs.getString("apellido"),
-                    rs.getString("documento"), Enum_tipo_documento.valueOf(rs.getString("tipo_documento")));
-            String genero = rs.getString("genero");
-            return new Candidato(rs.getInt("nro_candidato"), usuario,
-                    rs.getObject("fecha_de_nacimiento", LocalDate.class),
-                    genero == null ? null : genero.charAt(0), rs.getString("nacionalidad"),
-                    rs.getString("email"), rs.getString("escolaridad"), rs.getBoolean("eliminado"));
-        }).stream().findFirst();
+                """, new MapSqlParameterSource("numero", numero), (rs, fila) -> mapearCandidato(rs)).stream().findFirst();
     }
 
     private MapSqlParameterSource parametros(Candidato candidato) {
@@ -143,7 +143,8 @@ public class CandidatoDAOPostgres implements CandidatoDAO {
                 .addValue("fecha", candidato.getFecha_de_nacimiento())
                 .addValue("genero", candidato.getGenero() == null ? null : candidato.getGenero().toString())
                 .addValue("nacionalidad", candidato.getNacionalidad()).addValue("email", candidato.getEmail())
-                .addValue("escolaridad", candidato.getEscolaridad()).addValue("eliminado", candidato.isEliminado());
+                .addValue("escolaridad", candidato.getEscolaridad()).addValue("eliminado", candidato.isEliminado())
+                .addValue("contacto", candidato.getContacto());
     }
 
     @Override
@@ -154,8 +155,8 @@ public class CandidatoDAOPostgres implements CandidatoDAO {
                     VALUES (:nombre, :apellido, :tipo, :documento) RETURNING id_usuario
                 )
                 INSERT INTO candidato(nro_candidato, id_usuario, fecha_de_nacimiento, genero,
-                                      nacionalidad, email, escolaridad, eliminado)
-                SELECT :numero, id_usuario, :fecha, :genero, :nacionalidad, :email, :escolaridad, :eliminado
+                                      nacionalidad, email, escolaridad, eliminado, contacto)
+                SELECT :numero, id_usuario, :fecha, :genero, :nacionalidad, :email, :escolaridad, :eliminado, :contacto
                 FROM nuevo_usuario
                 """, parametros(candidato));
     }

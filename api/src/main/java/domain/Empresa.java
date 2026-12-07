@@ -16,5 +16,13 @@ public class Empresa {
         this.id_empresa = id_empresa;
         this.nombre = nombre;
     }
+    public Empresa(Long id, String nombre, String contacto, String email) {
+        this(id, nombre);
+        this.nro_contacto = contacto;
+        this.email = email;
+    }
+    public String getNro_contacto() { return nro_contacto; }
+    public String getEmail() { return email; }
+    public Long getId_empresa() { return id_empresa; }
     public String getNombre() { return nombre; }
 }

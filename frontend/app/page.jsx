@@ -4,37 +4,17 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { cerrarSesion, consultarSesion, ingresar } from './autenticacion';
+import { prepararSonido, sonar } from './alerta';
+import CampoSecreto from './CampoSecreto';
 
 const opciones = [
   { ruta: '/importar-candidatos', titulo: 'Importar candidatos' },
+  { ruta: '/puestos', titulo: 'Gestionar puestos' },
+  { ruta: '/competencias', titulo: 'Gestionar competencias' },
   { ruta: '/preguntas', titulo: 'Gestionar preguntas' },
   { ruta: '/orden-merito', titulo: 'Emitir orden de mérito' },
   { ruta: '/evaluar-candidatos', titulo: 'Evaluar candidatos' }
 ];
-
-function prepararSonido() {
-  try {
-    const Audio = window.AudioContext || window.webkitAudioContext;
-    if (!Audio) return null;
-    const contexto = new Audio();
-    contexto.resume().catch(() => {});
-    return contexto;
-  } catch { return null; }
-}
-
-function sonar(contexto) {
-  if (!contexto) return;
-  try {
-    const tono = contexto.createOscillator();
-    const volumen = contexto.createGain();
-    tono.frequency.value = 520;
-    volumen.gain.value = 0.08;
-    tono.connect(volumen).connect(contexto.destination);
-    tono.onended = () => contexto.close().catch(() => {});
-    tono.start();
-    tono.stop(contexto.currentTime + 0.22);
-  } catch { contexto.close().catch(() => {}); }
-}
 
 export default function Inicio() {
   const router = useRouter();
@@ -87,6 +67,10 @@ export default function Inicio() {
     evento.preventDefault();
     if (procesando) return;
     const sonido = prepararSonido();
+    if (modo === 'CANDIDATO' && !tipo) {
+      limpiarAlCerrar.current = false;
+      setError('Seleccionar tipo documento'); sonar(sonido); return;
+    }
     setProcesando(true);
     try {
       if (modo === 'CONSULTOR') {
@@ -117,7 +101,7 @@ export default function Inicio() {
   return <main className={`contenedor ${sesion?.perfil === 'CONSULTOR' ? 'menu-principal' : 'autenticacion-cu01'}`}>
     <header className="cabecera">
       <h1>{sesion?.perfil === 'CONSULTOR' ? 'Menú principal' : 'Autenticar usuario'}</h1>
-      {!sesion && <p>Gestión de evaluaciones · Capit@l Humano</p>}
+      {!sesion && <p>Gestión de evaluaciones · Capital Humano</p>}
     </header>
     {cargando ? <section className="panel" role="status">Comprobando sesión…</section> : sesion?.perfil === 'CONSULTOR' ? <>
       <section className="panel sesion-cu01"><span>Consultor: <strong>{sesion.usuario}</strong></span><button disabled={procesando} onClick={salir}>Cerrar sesión</button></section>
@@ -130,7 +114,6 @@ export default function Inicio() {
       <h2>Ingreso finalizado</h2>
       <button className="principal" onClick={() => setSalida(false)}>Volver a ingresar</button>
     </section> : <section className="panel">
-      <h2>Tipo de acceso</h2>
       <div className="opciones-acceso-cu01">
         <button type="button" className={modo === 'CONSULTOR' ? 'principal' : ''} aria-pressed={modo === 'CONSULTOR'} disabled={procesando} onClick={() => seleccionar('CONSULTOR')}>Ingresar como usuario consultor</button>
         <button type="button" className={modo === 'CANDIDATO' ? 'principal' : ''} aria-pressed={modo === 'CANDIDATO'} disabled={procesando} onClick={() => seleccionar('CANDIDATO')}>Realizar cuestionario</button>
@@ -139,13 +122,13 @@ export default function Inicio() {
         <div className="campos">
           {modo === 'CONSULTOR' ? <>
             <label>Nombre de usuario<input ref={primerCampo} type="text" maxLength={15} autoComplete="username" value={usuario} disabled={procesando} onChange={e => setUsuario(e.target.value.toUpperCase().slice(0, 15))} required /></label>
-            <label>Contraseña<input type="password" maxLength={20} autoComplete="current-password" value={contrasena} disabled={procesando} onChange={e => setContrasena(e.target.value)} required /></label>
+            <CampoSecreto key="consultor" etiqueta="Contraseña" maxLength={20} autoComplete="current-password" value={contrasena} disabled={procesando} onChange={e => setContrasena(e.target.value)} />
           </> : <>
             <label>Tipo de documento<select ref={primerCampo} value={tipo} disabled={procesando} onChange={e => setTipo(e.target.value)} required>
               <option value="">Seleccionar</option>{['DNI', 'LE', 'LC', 'PP'].map(t => <option key={t} value={t}>{t}</option>)}
             </select></label>
             <label>Número de documento<input type="text" maxLength={30} autoComplete="off" value={documento} disabled={procesando} onChange={e => setDocumento(e.target.value.toUpperCase())} required /></label>
-            <label>Clave<input type="password" maxLength={8} autoComplete="off" value={clave} disabled={procesando} onChange={e => setClave(e.target.value.toUpperCase())} required /></label>
+            <CampoSecreto key="candidato" etiqueta="Clave" maxLength={8} autoComplete="off" value={clave} disabled={procesando} onChange={e => setClave(e.target.value.toUpperCase())} />
           </>}
         </div>
         <div className="acciones">

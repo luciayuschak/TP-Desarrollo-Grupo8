@@ -67,7 +67,9 @@ class FlujoDAOTest {
         assertEquals(1, evaluaciones.buscarCandidatos(null, null, candidato).size());
         var previa = evaluaciones.preparar(new SolicitudEvaluacionDTO(puesto,
                 List.of(new CandidatoEvaluacionDTO(candidato, "DAO", "PRUEBA", "PP", documento, null))));
-        var creada = evaluaciones.finalizar(new SolicitudEvaluacionDTO(puesto, previa.candidatos()));
+        var creada = evaluaciones.finalizar(new SolicitudEvaluacionDTO(puesto, previa.candidatos(), "Convocatoria", "Prueba DAO"));
+        assertEquals("Prueba DAO", jdbc.queryForObject("SELECT descripcion FROM evaluacion WHERE id_evaluacion = ?", String.class, creada.idEvaluacion()));
+        assertNotNull(jdbc.queryForObject("SELECT fecha_inicio FROM evaluacion WHERE id_evaluacion = ?", java.sql.Timestamp.class, creada.idEvaluacion()));
         assertEquals(1, documentos.buscarEvaluaciones(puesto).size());
         assertThrows(IllegalStateException.class, () -> evaluaciones.verificarCandidatos(List.of(candidato)));
 
@@ -96,6 +98,8 @@ class FlujoDAOTest {
         assertEquals("COMPLETO", estado.estado());
         var merito = documentos.emitirOrdenMerito(new SolicitudMeritoDTO(puesto, false, List.of(creada.idEvaluacion())));
         assertEquals(1, merito.candidatos().size());
+        assertEquals("Prueba DAO", merito.evaluaciones().getFirst().descripcion());
+        assertNotNull(merito.evaluaciones().getFirst().fechaFin());
         assertEquals("ORDEN_MERITO", merito.candidatos().getFirst().grupo());
         assertEquals(10.0, merito.candidatos().getFirst().puntajeObtenido().doubleValue());
         assertEquals(10.0, merito.candidatos().getFirst().puntajeMaximo().doubleValue());

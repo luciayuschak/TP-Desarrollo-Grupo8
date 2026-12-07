@@ -44,7 +44,9 @@ class ImportacionCandidatosDAOTest {
         String documento = UUID.randomUUID().toString().replace("-", "").substring(0, 24).toUpperCase();
         assertEquals(new ResultadoImportacionDTO(1,0,0), importar(fila(numero, documento,"ANA",false)));
         assertEquals(new ResultadoImportacionDTO(0,0,0), importar(fila(numero, documento,"ANA",false)));
+        jdbc.update("UPDATE candidato SET contacto = ? WHERE nro_candidato = ?", "0342-123456", numero);
         assertEquals(new ResultadoImportacionDTO(0,1,0), importar(fila(numero, documento,"JULIA",false)));
+        assertEquals("0342-123456", dao.buscarParaImportacion(numero).orElseThrow().getContacto());
         assertEquals("JULIA", dao.buscarParaImportacion(numero).orElseThrow().getUsuario().getNombre());
         assertEquals(new ResultadoImportacionDTO(0,0,1), importar(fila(numero, documento,"JULIA",true)));
         assertTrue(dao.buscarCandidatos(null,null,numero).isEmpty());

@@ -88,7 +88,9 @@ function ReporteMerito({ reporte }) {
             (b.puntajeObtenido ?? -Infinity) - (a.puntajeObtenido ?? -Infinity)
             || a.apellido.localeCompare(b.apellido, 'es'));
           return <div className="bloque-evaluacion" key={e.idEvaluacion}>
-            <h4>Evaluación: {e.nombre}</h4>
+            <h4>Evaluación: {e.nombre} (ID {e.idEvaluacion})</h4>
+            {e.descripcion && <p>Descripción: {e.descripcion}</p>}
+            <p>Inicio: {fecha(e.fechaInicio)} · Fin: {fecha(e.fechaFin)}</p>
             {seccion.clave !== 'PENDIENTES' && <TablaCandidatos
               candidatos={puntajesOrdenados} grupo={seccion.clave} />}
             {seccion.clave === 'PENDIENTES' && estadosPendientes.map(([clave, titulo]) => {
@@ -254,7 +256,7 @@ export default function OrdenMerito() {
           onChange={e => alternarTodas(e.target.checked)} /> Seleccionar todas</label>
         {evaluaciones.map(e => <label className="opcion" key={e.idEvaluacion}>
           <input type="checkbox" checked={seleccion.includes(e.idEvaluacion)}
-            onChange={() => alternar(e.idEvaluacion)} /> {e.nombre}
+            onChange={() => alternar(e.idEvaluacion)} /> {e.nombre} (ID {e.idEvaluacion}{e.fechaInicio ? ` · ${fecha(e.fechaInicio)}` : ''})
         </label>)}
       </div>
       <label className="campo-emisor">Emitido por (nombre del consultor)
