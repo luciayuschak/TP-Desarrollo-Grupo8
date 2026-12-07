@@ -16,5 +16,6 @@ public class Empresa {
         this.id_empresa = id_empresa;
         this.nombre = nombre;
     }
+    public Long getId_empresa() { return id_empresa; }
     public String getNombre() { return nombre; }
 }

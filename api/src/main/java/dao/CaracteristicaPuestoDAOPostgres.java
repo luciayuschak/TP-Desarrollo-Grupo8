@@ -16,6 +16,16 @@ public class CaracteristicaPuestoDAOPostgres implements CaracteristicaPuestoDAO 
     }
 
     @Override
+    public void guardar(Integer codigoPuesto, Caracteristica_puesto caracteristica) {
+        jdbc.update("""
+                INSERT INTO caracteristica_puesto(codigo_puesto, id_competencia, ponderacion_competencia)
+                VALUES (:puesto, :competencia, :ponderacion)
+                """, new MapSqlParameterSource("puesto", codigoPuesto)
+                .addValue("competencia", caracteristica.getCompetencia().getId_competencia())
+                .addValue("ponderacion", java.math.BigDecimal.valueOf(caracteristica.getPonderacion_competencia())));
+    }
+
+    @Override
     public List<Caracteristica_puesto> buscarCaracteristicas(Integer codigoPuesto) {
         return jdbc.query("""
                 SELECT co.id_competencia, co.nombre, cp.ponderacion_competencia

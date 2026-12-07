@@ -10,8 +10,6 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.sql.ResultSet;
-import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
@@ -30,10 +28,11 @@ public class EvaluacionDAOPostgres implements EvaluacionDAO {
     @Override
     public List<Evaluacion> buscarPorPuesto(Integer codigoPuesto) {
         return jdbc.query("""
-                SELECT id_evaluacion, nombre FROM evaluacion
+                SELECT id_evaluacion, nombre, descripcion, fecha_inicio FROM evaluacion
                 WHERE codigo_puesto = :puesto ORDER BY id_evaluacion
                 """, new MapSqlParameterSource("puesto", codigoPuesto),
-                (rs, fila) -> new Evaluacion(rs.getLong("id_evaluacion"), rs.getString("nombre")));
+                (rs, fila) -> new Evaluacion(rs.getLong("id_evaluacion"), rs.getString("nombre"),
+                        rs.getString("descripcion"), fecha(rs.getTimestamp("fecha_inicio"))));
     }
 
     @Override
@@ -43,7 +42,8 @@ public class EvaluacionDAOPostgres implements EvaluacionDAO {
                 .addValue("evaluaciones", idsEvaluacion);
         var evaluaciones = new LinkedHashMap<Long, Evaluacion>();
         jdbc.query("""
-                SELECT ev.id_evaluacion, ev.nombre AS evaluacion,
+                SELECT ev.id_evaluacion, ev.nombre AS evaluacion, ev.descripcion AS evaluacion_descripcion,
+                       ev.fecha_inicio AS evaluacion_inicio,
                        c.nro_candidato, u.nombre, u.apellido, u.tipo_documento, u.documento,
                        q.id_cuestionario, q.estado_cuestionario, q.fecha_inicio, q.fecha_fin,
                        q.fecha_ultimo_ingreso, q.cantidad_accesos
@@ -57,8 +57,12 @@ public class EvaluacionDAOPostgres implements EvaluacionDAO {
                 ORDER BY ev.id_evaluacion, u.apellido, u.nombre, c.nro_candidato
                 """, parametros, rs -> {
             Long id = rs.getLong("id_evaluacion");
-            var evaluacion = evaluaciones.computeIfAbsent(id,
-                    clave -> new Evaluacion(clave, valor(rs, "evaluacion")));
+            var evaluacion = evaluaciones.get(id);
+            if (evaluacion == null) {
+                evaluacion = new Evaluacion(id, rs.getString("evaluacion"), rs.getString("evaluacion_descripcion"),
+                        fecha(rs.getTimestamp("evaluacion_inicio")));
+                evaluaciones.put(id, evaluacion);
+            }
             var usuario = new Usuario(rs.getString("nombre"), rs.getString("apellido"),
                     rs.getString("documento"),
                     Enum_tipo_documento.valueOf(rs.getString("tipo_documento")));
@@ -75,11 +79,6 @@ public class EvaluacionDAOPostgres implements EvaluacionDAO {
             evaluacion.agregarCandidato(candidato);
         });
         return List.copyOf(evaluaciones.values());
-    }
-
-    private static String valor(java.sql.ResultSet rs, String columna) {
-        try { return rs.getString(columna); }
-        catch (java.sql.SQLException error) { throw new IllegalStateException(error); }
     }
 
     private static LocalDateTime fecha(Timestamp valor) {
@@ -119,10 +118,11 @@ public class EvaluacionDAOPostgres implements EvaluacionDAO {
     public void guardar(Evaluacion evaluacion) {
         var clave = new GeneratedKeyHolder();
         jdbc.update("""
-                INSERT INTO evaluacion(codigo_puesto, nombre)
-                VALUES (:puesto, :nombre)
+                INSERT INTO evaluacion(codigo_puesto, nombre, descripcion, fecha_inicio)
+                VALUES (:puesto, :nombre, :descripcion, :inicio)
                 """, new MapSqlParameterSource("puesto", evaluacion.getPuesto().getCodigo())
-                .addValue("nombre", evaluacion.getNombre()), clave, new String[]{"id_evaluacion"});
+                .addValue("nombre", evaluacion.getNombre()).addValue("descripcion", evaluacion.getDescripcion())
+                .addValue("inicio", evaluacion.getFecha_inicio()), clave, new String[]{"id_evaluacion"});
         Number id = clave.getKey();
         if (id == null) throw new IllegalStateException("No se pudo obtener el ID de evaluación.");
         evaluacion.setId_evaluacion(id.longValue());

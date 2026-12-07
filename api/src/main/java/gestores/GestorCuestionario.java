@@ -66,6 +66,8 @@ public class GestorCuestionario {
 
     @Transactional
     public Cuestionario autenticar(IngresoCuestionarioDTO ingreso) {
+        if (ingreso != null && (ingreso.tipoDocumento() == null || ingreso.tipoDocumento().isBlank()))
+            throw new IllegalArgumentException("Seleccionar tipo documento");
         if (ingreso == null || ingreso.tipoDocumento() == null || ingreso.documento() == null
                 || ingreso.clave() == null || ingreso.documento().isBlank()
                 || ingreso.documento().strip().length() > 30

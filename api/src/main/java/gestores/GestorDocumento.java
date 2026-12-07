@@ -13,6 +13,7 @@ import dao.PreguntaPorCuestionarioDAO;
 import dao.ResultadoCompetenciaDAO;
 import domain.Caracteristica_puesto;
 import domain.Cuestionario;
+import domain.Evaluacion;
 import domain.Enum_estado_cuestionario;
 import domain.Resultado_por_competencia;
 import dto.BusquedaPuestoDTO;
@@ -91,7 +92,8 @@ public class GestorDocumento {
     public List<EvaluacionMeritoDTO> buscarEvaluaciones(Integer codigoPuesto) {
         validarCodigo(codigoPuesto);
         return evaluacionDAO.buscarPorPuesto(codigoPuesto).stream()
-                .map(e -> new EvaluacionMeritoDTO(e.getId_evaluacion(), e.getNombre())).toList();
+                .map(e -> new EvaluacionMeritoDTO(e.getId_evaluacion(), e.getNombre(),
+                        e.getDescripcion(), e.getFecha_inicio(), null)).toList();
     }
 
     @Transactional(readOnly = true)
@@ -195,7 +197,12 @@ public class GestorDocumento {
 
         var evaluacionesSeleccionadas = evaluaciones.stream()
                 .filter(e -> seleccion.contains(e.getId_evaluacion()))
-                .map(e -> new EvaluacionMeritoDTO(e.getId_evaluacion(), e.getNombre())).toList();
+                .map(e -> {
+                    var completa = evaluacionesConCandidatos.stream()
+                            .filter(ec -> ec.getId_evaluacion().equals(e.getId_evaluacion())).findFirst();
+                    return new EvaluacionMeritoDTO(e.getId_evaluacion(), e.getNombre(), e.getDescripcion(),
+                            e.getFecha_inicio(), completa.map(Evaluacion::getFecha_fin).orElse(null));
+                }).toList();
         var puesto = puestos.getFirst();
         var generador = new Orden_de_merito(
                 new PuestoListadoDTO(puesto.getCodigo(), puesto.getNombre(),

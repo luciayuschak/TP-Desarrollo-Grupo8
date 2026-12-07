@@ -103,6 +103,16 @@ class GestorCuestionarioTest {
     }
 
     @Test
+    void documentoSinTipoInformaSeleccionYNoConsultaDAO() {
+        for (String tipo : new String[]{null, "", "  "}) {
+            var e = assertThrows(IllegalArgumentException.class,
+                    () -> gestor.autenticar(new IngresoCuestionarioDTO(tipo, "30222333", "PRUEBA12")));
+            assertEquals("Seleccionar tipo documento", e.getMessage());
+        }
+        verify(dao, never()).buscarPorDocumento(any(), any());
+    }
+
+    @Test
     void permiteIngresoConClaveDelCu25YCuentasAcceso() {
         assertThrows(SecurityException.class, () -> gestor.autenticar(
                 new IngresoCuestionarioDTO("DNI", "30222333", "FALSA123")));

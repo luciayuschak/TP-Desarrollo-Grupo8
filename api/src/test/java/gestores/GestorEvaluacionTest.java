@@ -140,7 +140,11 @@ class GestorEvaluacionTest {
 
     @Test
     void finalesCompartenElMismoMaximoYSusClavesSeHashean() {
-        var respuesta = gestor.finalizar(solicitud("A1234567", "B1234567"));
+        var respuesta = gestor.finalizar(new SolicitudEvaluacionDTO(100,
+                solicitud("A1234567", "B1234567").candidatos(), "Convocatoria", "Prueba de selección"));
+        assertEquals("Convocatoria", respuesta.nombreEvaluacion());
+        assertEquals("Prueba de selección", respuesta.descripcion());
+        assertNotNull(respuesta.fechaInicio());
         assertEquals(55L, respuesta.idEvaluacion());
         var captor = ArgumentCaptor.forClass(Evaluacion.class);
         @SuppressWarnings("unchecked")
@@ -159,6 +163,8 @@ class GestorEvaluacionTest {
         orden.verify(bloqueDAO).guardar(eq(101L), any());
         orden.verify(preguntaCuestionarioDAO, times(3)).guardar(eq(201L), any());
         var evaluacion = captor.getValue();
+        assertEquals(respuesta.descripcion(), evaluacion.getDescripcion());
+        assertEquals(respuesta.fechaInicio(), evaluacion.getFecha_inicio());
         var cuestionarios = captorCuestionarios.getAllValues();
         assertEquals(2, evaluacion.getCandidatos().size());
         assertEquals(2, cuestionarios.size());

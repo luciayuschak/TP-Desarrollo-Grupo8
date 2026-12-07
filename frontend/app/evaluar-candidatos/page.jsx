@@ -60,6 +60,8 @@ export default function EvaluarCandidatos() {
   const [detalle, setDetalle] = useState(null);
   const [preparacion, setPreparacion] = useState(null);
   const [confirmacion, setConfirmacion] = useState(null);
+  const [nombreEvaluacion, setNombreEvaluacion] = useState('');
+  const [descripcionEvaluacion, setDescripcionEvaluacion] = useState('');
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState('');
   const mensajeRef = useRef(null);
@@ -147,7 +149,7 @@ export default function EvaluarCandidatos() {
     setCargando(true);
     try {
       const datos = await enviar('/preparar', { codigoPuesto: Number(codigoPuesto), candidatos: elegidos });
-      setPreparacion(datos); setPaso(3);
+      setPreparacion(datos); setNombreEvaluacion(`Evaluación de ${datos.puesto.nombre}`.slice(0, 150)); setPaso(3);
     } catch (e) { setError(e.message); }
     finally { setCargando(false); }
   }
@@ -157,7 +159,8 @@ export default function EvaluarCandidatos() {
     try {
       const resultado = await enviar('/finalizar', {
         codigoPuesto: preparacion.puesto.codigo,
-        candidatos: preparacion.candidatos
+        candidatos: preparacion.candidatos,
+        nombre: nombreEvaluacion, descripcion: descripcionEvaluacion
       });
       setConfirmacion(resultado);
       setPreparacion(null);
@@ -278,6 +281,8 @@ export default function EvaluarCandidatos() {
 
     {paso === 3 && preparacion && <section className="panel">
       <h2>Confirmación de la evaluación</h2>
+      <div className="campos"><label>Nombre de la evaluación<input type="text" maxLength={150} value={nombreEvaluacion} disabled={cargando} onChange={e => setNombreEvaluacion(e.target.value)} /></label></div>
+      <label className="descripcion-evaluacion">Descripción (opcional)<textarea rows={3} maxLength={2000} value={descripcionEvaluacion} disabled={cargando} onChange={e => setDescripcionEvaluacion(e.target.value)} /></label>
       <p>Función: <strong>{preparacion.puesto.nombre}</strong> · Empresa: <strong>{preparacion.puesto.empresa}</strong></p>
       <div className="tabla-scroll"><table>
         <thead><tr><th>Apellido</th><th>Nombre</th><th>Tipo documento</th><th>Nro. documento</th><th>Clave de ingreso</th></tr></thead>
@@ -296,6 +301,8 @@ export default function EvaluarCandidatos() {
     {paso === 4 && confirmacion && <section className="panel">
       <h2>Evaluación registrada</h2>
       <p><strong>Evaluación:</strong> {confirmacion.nombreEvaluacion} (ID {confirmacion.idEvaluacion})</p>
+      {confirmacion.descripcion && <p><strong>Descripción:</strong> {confirmacion.descripcion}</p>}
+      {confirmacion.fechaInicio && <p><strong>Fecha de inicio:</strong> {new Date(confirmacion.fechaInicio).toLocaleString('es-AR')}</p>}
       <p><strong>Cuestionarios activos:</strong> {confirmacion.candidatos.length}</p>
       <p><strong>Puntaje maximo por cuestionario:</strong> {confirmacion.puntajeMaximo?.toLocaleString('es-AR', { maximumFractionDigits: 2 })} puntos.</p>
       <div className="acciones">
