@@ -56,3 +56,7 @@ Se analizaron las 18 tablas y los scripts del proyecto. Se comprobaron sintaxis 
 ## CU22 y CU23
 
 `cu23_auditoria.sql` crea la tabla de eventos de auditoría (usuario de sesión LDAP, fecha/hora, acción y referencia a la entidad). No requiere duplicar el usuario en los catálogos. El CU22 actualiza la pregunta y sus ponderaciones en una única transacción; el CU23 realiza la baja lógica y registra el evento en esa misma transacción. Ninguno modifica las fotografías de preguntas ni alternativas de cuestionarios existentes.
+
+## CU24 y CU29
+
+`tipo_respuesta` representa el catálogo de opciones reutilizable por varias preguntas. Su `descripcion` se recupera también al consultar por ID. `item_respuesta` representa cada alternativa y su orden dentro del tipo; no contiene ponderaciones, que dependen de la relación pregunta/alternativa. CU29 registra el tipo y las alternativas en una sola transacción mediante Template Method. La migración `cu29_schema.sql` agrega unicidad de nombre, de orden y descripción por tipo, y exige órdenes positivos. Comprueba los órdenes históricos consecutivos antes de confirmar; no borra ni renumera registros. Los nuevos registros se validan con órdenes 1..N, al menos dos alternativas (coherente con la auditoría existente), nombre y descripciones obligatorios. No se fuerza una descripción no nula para los tipos históricos. Ejecutar la migración sobre una base existente después de CU23; en instalaciones nuevas las restricciones también están en cu20_schema.sql. CU30 y CU31 quedan fuera de alcance.

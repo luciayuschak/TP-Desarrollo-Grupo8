@@ -57,6 +57,9 @@ class AltaPreguntaTest {
         @Override public boolean existeOrden(Long idCompetencia, Integer nroOrden) { throw new UnsupportedOperationException(); }
         @Override public void guardar(Factor factor) { throw new UnsupportedOperationException(); }
         @Override public List<Tipo_respuesta> listar() { return List.of(tipo); }
+        @Override public boolean existeNombreTipoRespuesta(String nombre) { throw new UnsupportedOperationException(); }
+        @Override public Long guardarTipoRespuesta(Tipo_respuesta tipo) { throw new UnsupportedOperationException(); }
+        @Override public void guardarItemRespuesta(Long idTipoRespuesta, Item_respuesta item) { throw new UnsupportedOperationException(); }
         @Override public List<Item_respuesta> buscarPorTipo(Long id) { return tipo.getItems(); }
         @Override public Optional<Factor> buscarPorId(Long id) { return id == 2 ? Optional.of(factor) : Optional.empty(); }
         @Override public Optional<Tipo_respuesta> buscarTipoPorId(Long id) {

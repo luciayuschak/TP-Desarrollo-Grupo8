@@ -24,4 +24,13 @@ public class ItemRespuestaDAOPostgres implements ItemRespuestaDAO {
                 (rs, i) -> new Item_respuesta(rs.getLong("id_item_respuesta"),
                         rs.getInt("orden"), rs.getString("descripcion")));
     }
+    @Override
+    public void guardarItemRespuesta(Long idTipoRespuesta, Item_respuesta item) {
+        jdbc.update("""
+                INSERT INTO item_respuesta(id_tipo_respuesta, orden, descripcion)
+                VALUES (:tipo, :orden, :descripcion)
+                """, new MapSqlParameterSource("tipo", idTipoRespuesta)
+                .addValue("orden", item.getOrden_visualizacion())
+                .addValue("descripcion", item.getDescripcion()));
+    }
 }

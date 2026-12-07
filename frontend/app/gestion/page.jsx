@@ -4,7 +4,8 @@ const opciones = [
   { ruta: '/puestos', titulo: 'Gestionar puestos' },
   { ruta: '/competencias', titulo: 'Gestionar competencias' },
   { ruta: '/factores', titulo: 'Gestionar factores' },
-  { ruta: '/preguntas', titulo: 'Gestionar preguntas' }
+  { ruta: '/preguntas', titulo: 'Gestionar preguntas' },
+  { ruta: '/opciones-respuesta', titulo: 'Gestionar opciones de respuesta' }
 ];
 
 export default function Gestion() {

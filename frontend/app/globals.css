@@ -198,3 +198,8 @@ select:focus-visible { outline: 3px solid #9dbcf9; outline-offset: 2px; }
 .dialogo-pregunta p { overflow-wrap: anywhere; }
 .dialogo-pregunta .acciones { margin-top: 24px; justify-content: space-between; }
 @media (max-width: 700px) { .campos-modificar-pregunta { grid-template-columns: 1fr; } }
+
+.gestionar-opciones-respuesta .tabla-alternativas-cu29 .orden-cu29 { max-width: 150px; }
+.gestionar-opciones-respuesta .acciones-alternativas-cu29 { margin-top: 16px; }
+.gestionar-opciones-respuesta td { overflow-wrap: anywhere; }
+.gestionar-opciones-respuesta .tabla-alternativas-cu29 input[type='text'] { min-width: 95px; }
