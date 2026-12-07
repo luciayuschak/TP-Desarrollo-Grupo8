@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { cerrarSesion, consultarSesion, ingresar } from './autenticacion';
 
 const opciones = [
+  { ruta: '/importar-candidatos', titulo: 'Importar candidatos' },
   { ruta: '/preguntas', titulo: 'Gestionar preguntas' },
   { ruta: '/orden-merito', titulo: 'Emitir orden de mérito' },
   { ruta: '/evaluar-candidatos', titulo: 'Evaluar candidatos' }
