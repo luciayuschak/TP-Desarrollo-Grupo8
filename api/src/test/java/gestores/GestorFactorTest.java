@@ -104,4 +104,21 @@ class GestorFactorTest {
         when(competencias.listarActivas()).thenReturn(List.of(java, equipo));
         assertEquals(List.of(1L,2L), gestor.listarCompetencias().stream().map(c -> c.id()).toList());
     }
+    @Test
+    void noDesbordaAlProponerOrdenCuandoExisteElMayorEntero() {
+        when(factores.listarOrdenesOcupados(1L)).thenReturn(List.of(1, Integer.MAX_VALUE));
+        var ordenes = gestor.listarOrdenes(1L);
+        assertEquals(List.of(2, 3), ordenes.disponibles());
+        assertEquals(List.of(1, Integer.MAX_VALUE), ordenes.ocupados());
+        assertThrows(IllegalArgumentException.class, () -> gestor.listarOrdenes(null));
+    }
+
+    @Test
+    void rechazaAltaSiLaCompetenciaDejaDeEstarDisponible() {
+        when(competencias.buscarActivaPorId(1L)).thenReturn(Optional.of(java), Optional.empty());
+        assertThrows(IllegalArgumentException.class,
+                () -> gestor.darDeAlta(new AltaFactorDTO(17L, "PRUEBA", "D", 1L, 2)));
+        verify(factores, never()).guardar(any());
+    }
+
 }

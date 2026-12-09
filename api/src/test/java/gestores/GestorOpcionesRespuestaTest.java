@@ -129,4 +129,15 @@ class GestorOpcionesRespuestaTest {
         assertEquals(2, creada.opciones().size());
         assertEquals(200, creada.opciones().getFirst().descripcion().length());
     }
+    @Test void informaFalloSiNoPuedeRecuperarLaOpcionCreada() {
+        var tipos = org.mockito.Mockito.mock(TipoRespuestaDAO.class);
+        var items = org.mockito.Mockito.mock(ItemRespuestaDAO.class);
+        org.mockito.Mockito.when(tipos.guardarTipoRespuesta(org.mockito.ArgumentMatchers.any())).thenReturn(4L);
+        org.mockito.Mockito.when(tipos.buscarTipoPorId(4L)).thenReturn(Optional.empty());
+        var gestorSinRecuperacion = new GestorOpcionesRespuesta(tipos, items);
+        var error = assertThrows(IllegalStateException.class, () -> gestorSinRecuperacion.darDeAlta(
+                datos(alternativa(1, "A"), alternativa(2, "B"))));
+        assertTrue(error.getMessage().contains("recuperar"));
+    }
+
 }
