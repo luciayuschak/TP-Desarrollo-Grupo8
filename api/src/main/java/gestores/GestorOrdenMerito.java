@@ -1,6 +1,5 @@
 package gestores;
 
-import documentos.Orden_de_merito;
 import dao.CandidatoDAO;
 import dao.CaracteristicaPuestoDAO;
 import dao.EvaluacionDAO;
@@ -151,13 +150,13 @@ public class GestorOrdenMerito {
                             e.getFecha_inicio(), completa.map(Evaluacion::getFecha_fin).orElse(null));
                 }).toList();
         var puesto = puestos.getFirst();
-        var generador = new Orden_de_merito(
+        var datos = new OrdenMeritoDTO(
                 new PuestoListadoDTO(puesto.getCodigo(), puesto.getNombre(),
                         puesto.getEmpresa().getNombre(), 0, 0),
                 evaluacionesSeleccionadas, detalles,
                 LocalDate.now(ZoneId.of("America/Argentina/Buenos_Aires")),
                 limpiar(solicitud.emitidoPor()) == null ? "No informado" : limpiar(solicitud.emitidoPor()));
-        return documentos.generarDocumento(generador).contenido();
+        return documentos.generarOrdenMerito(datos).contenido();
     }
 
     private static void validarCodigo(Integer codigo) {

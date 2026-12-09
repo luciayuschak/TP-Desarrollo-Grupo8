@@ -44,7 +44,7 @@ class GestorOrdenMeritoTest {
         caracteristicaDAO = mock(CaracteristicaPuestoDAO.class);
         resultadoDAO = mock(ResultadoCompetenciaDAO.class);
         preguntaCuestionarioDAO = mock(dao.PreguntaPorCuestionarioDAO.class);
-        gestor = new GestorOrdenMerito(puestoDAO, evaluacionDAO, candidatoDAO, caracteristicaDAO, resultadoDAO, preguntaCuestionarioDAO, new GestorDocumento());
+        gestor = new GestorOrdenMerito(puestoDAO, evaluacionDAO, candidatoDAO, caracteristicaDAO, resultadoDAO, preguntaCuestionarioDAO, new GestorDocumento(new documentos.Planilla_de_calculo(), new documentos.Orden_de_merito()));
     }
 
     private void configurarPuesto() {

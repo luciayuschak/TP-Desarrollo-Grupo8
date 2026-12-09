@@ -15,7 +15,7 @@ import static org.mockito.Mockito.*;
 class OrdenMeritoControladorTest {
     @Test
     void devuelve400ParaBusquedaSinFiltros() {
-        var gestor = new GestorOrdenMerito(mock(PuestoDAO.class), mock(EvaluacionDAO.class), mock(CandidatoDAO.class), mock(CaracteristicaPuestoDAO.class), mock(ResultadoCompetenciaDAO.class), mock(dao.PreguntaPorCuestionarioDAO.class), new GestorDocumento());
+        var gestor = new GestorOrdenMerito(mock(PuestoDAO.class), mock(EvaluacionDAO.class), mock(CandidatoDAO.class), mock(CaracteristicaPuestoDAO.class), mock(ResultadoCompetenciaDAO.class), mock(dao.PreguntaPorCuestionarioDAO.class), new GestorDocumento(new documentos.Planilla_de_calculo(), new documentos.Orden_de_merito()));
         var controlador = new OrdenMeritoControlador(gestor);
         var excepcion = assertThrows(IllegalArgumentException.class,
                 () -> controlador.buscarPuestos("", " ", null));
