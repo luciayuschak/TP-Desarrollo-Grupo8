@@ -1,7 +1,6 @@
 package gestores;
 
 import documentos.Orden_de_merito;
-import gestores.merito.CalculadorOrdenMerito;
 import dao.CandidatoDAO;
 import dao.CaracteristicaPuestoDAO;
 import dao.EvaluacionDAO;

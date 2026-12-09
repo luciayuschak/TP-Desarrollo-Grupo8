@@ -1,4 +1,4 @@
-package gestores.cuestionarios;
+package gestores;
 
 import domain.*;
 import dto.EntregaBloqueDTO;

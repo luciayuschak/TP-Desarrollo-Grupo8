@@ -1,7 +1,6 @@
 package api;
 
 import domain.Cuestionario;
-import domain.Enum_estado_cuestionario;
 import dto.EstadoCuestionarioDTO;
 import gestores.GestorAutenticacion;
 import gestores.GestorCuestionario;
@@ -81,7 +80,7 @@ class AutenticacionControladorTest {
     void candidatoSoloAccedeASuCuestionarioSinVolverAAutenticar() throws Exception {
         var q = mock(Cuestionario.class);
         when(q.getId()).thenReturn(1L);
-        when(q.getEstado_cuestionario()).thenReturn(Enum_estado_cuestionario.ACTIVO);
+        when(q.admiteAccesos()).thenReturn(true);
         when(q.getCantidad_accesos()).thenReturn(1);
         var estado = new EstadoCuestionarioDTO("ACTIVO", "Puesto", "Empresa", "Instrucciones", 1, 5,
                 300L, null, "", "Nombre", "Apellido", "DNI", "40260026", 600, null);
@@ -105,7 +104,7 @@ class AutenticacionControladorTest {
     @Test
     void cuestionarioVencidoNoCreaSesionYConservaMensajeCu26() throws Exception {
         var q = mock(Cuestionario.class);
-        when(q.getEstado_cuestionario()).thenReturn(Enum_estado_cuestionario.SIN_CONTESTAR);
+        when(q.admiteAccesos()).thenReturn(false);
         var estado = new EstadoCuestionarioDTO("SIN_CONTESTAR", "Puesto", "Empresa", "", 0, 5,
                 null, null, "Venció el plazo para iniciar el cuestionario.", "Nombre", "Apellido", "DNI", "40260026", 600, null);
         when(cuestionarios.autenticar(any())).thenReturn(q);

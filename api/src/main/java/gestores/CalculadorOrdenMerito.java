@@ -1,4 +1,4 @@
-package gestores.merito;
+package gestores;
 
 import domain.Enum_estado_cuestionario;
 import domain.Evaluacion;

@@ -1,6 +1,5 @@
 package api;
 
-import domain.Enum_estado_cuestionario;
 import dto.EntregaBloqueDTO;
 import dto.EstadoCuestionarioDTO;
 import dto.IngresoCuestionarioDTO;
@@ -37,8 +36,7 @@ public class CuestionarioControlador {
         if (anterior != null) anterior.invalidate();
         var cuestionario = gestor.autenticar(datos);
         EstadoCuestionarioDTO estado = gestor.representar(cuestionario);
-        if (cuestionario.getEstado_cuestionario() == Enum_estado_cuestionario.ACTIVO ||
-                cuestionario.getEstado_cuestionario() == Enum_estado_cuestionario.EN_PROCESO) {
+        if (cuestionario.admiteAccesos()) {
             HttpSession sesion = request.getSession(true);
             sesion.setMaxInactiveInterval(30 * 60);
             sesion.setAttribute(ID, cuestionario.getId());

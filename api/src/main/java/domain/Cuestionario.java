@@ -6,7 +6,7 @@ import java.util.List;
 
 public class Cuestionario {
     private Long id;
-    private Enum_estado_cuestionario estado_cuestionario;
+    private EstadoCuestionario estado;
     private LocalDateTime fecha_activacion;
     private LocalDateTime fecha_inicio;
     private LocalDateTime fecha_fin;
@@ -31,7 +31,7 @@ public class Cuestionario {
         this.evaluacion = evaluacion;
         this.candidato = candidato;
         this.hash_clave_ingreso = hashClave;
-        this.estado_cuestionario = Enum_estado_cuestionario.ACTIVO;
+        this.estado = new EstadoActivo();
         this.fecha_activacion = LocalDateTime.now();
     }
     public void agregarBloque(Bloque_cuestionario bloque) { bloques.add(bloque); }
@@ -41,7 +41,7 @@ public class Cuestionario {
     public Cuestionario(Long id, Enum_estado_cuestionario estado, LocalDateTime fechaInicio,
                         LocalDateTime fechaFin, LocalDateTime ultimoIngreso, int cantidadAccesos) {
         this.id = id;
-        this.estado_cuestionario = estado;
+        this.estado = estado == null ? null : EstadoCuestionario.desde(estado);
         this.fecha_inicio = fechaInicio;
         this.fecha_fin = fechaFin;
         this.fecha_ultimo_ingreso = ultimoIngreso;
@@ -76,32 +76,56 @@ public class Cuestionario {
     public int getTiempo_max_activo_segundos() { return tiempo_max_activo_segundos; }
     public int getCantidad_accesos_max() { return cantidad_accesos_max; }
 
+    private EstadoCuestionario estadoActual() {
+        if (estado == null) throw new IllegalStateException("El cuestionario no tiene estado asignado.");
+        return estado;
+    }
+
+    public boolean admiteAccesos() { return estadoActual().admiteAccesos(); }
+    public boolean puedeIniciar() { return estadoActual().puedeIniciar(); }
+    public boolean puedeResponder() { return estadoActual().puedeResponder(); }
+
+    public boolean verificarVencimiento(LocalDateTime fecha) {
+        return estadoActual().verificarVencimiento(this, fecha);
+    }
+
+    public Long tiempoRestante(LocalDateTime fecha) {
+        return estadoActual().tiempoRestante(this, fecha);
+    }
+
     public void registrarAcceso(LocalDateTime fecha) {
-        if (estado_cuestionario != Enum_estado_cuestionario.ACTIVO &&
-                estado_cuestionario != Enum_estado_cuestionario.EN_PROCESO)
-            throw new IllegalStateException("El cuestionario ya no admite accesos.");
+        estadoActual().registrarAcceso(this, fecha);
+    }
+
+    public void iniciar(LocalDateTime fecha) {
+        estadoActual().iniciar(this, fecha);
+    }
+
+    public void cerrar(Enum_estado_cuestionario destino, LocalDateTime fecha) {
+        if (destino != Enum_estado_cuestionario.INCOMPLETO &&
+                destino != Enum_estado_cuestionario.SIN_CONTESTAR &&
+                destino != Enum_estado_cuestionario.COMPLETO)
+            throw new IllegalArgumentException("Estado de cierre inválido.");
+        estadoActual().cerrar(this, destino, fecha);
+    }
+
+    void anotarAcceso(LocalDateTime fecha) {
         cantidad_accesos++;
         fecha_ultimo_ingreso = fecha;
     }
 
-    public void iniciar(LocalDateTime fecha) {
-        if (estado_cuestionario != Enum_estado_cuestionario.ACTIVO)
-            throw new IllegalStateException("El cuestionario no puede iniciarse.");
+    void marcarInicio(LocalDateTime fecha) {
         fecha_inicio = fecha;
-        estado_cuestionario = Enum_estado_cuestionario.EN_PROCESO;
+        estado = new EstadoEnProceso();
     }
 
-    public void cerrar(Enum_estado_cuestionario estado, LocalDateTime fecha) {
-        if (estado != Enum_estado_cuestionario.INCOMPLETO &&
-            estado != Enum_estado_cuestionario.SIN_CONTESTAR &&
-            estado != Enum_estado_cuestionario.COMPLETO)
-            throw new IllegalArgumentException("Estado de cierre inválido.");
-        estado_cuestionario = estado;
+    void marcarCierre(EstadoCuestionario destino, LocalDateTime fecha) {
+        estado = destino;
         fecha_fin = fecha;
     }
 
     public Long getId() { return id; }
-    public Enum_estado_cuestionario getEstado_cuestionario() { return estado_cuestionario; }
+    public Enum_estado_cuestionario getEstado_cuestionario() { return estado == null ? null : estado.codigo(); }
     public LocalDateTime getFecha_inicio() { return fecha_inicio; }
     public LocalDateTime getFecha_fin() { return fecha_fin; }
     public LocalDateTime getFecha_ultimo_ingreso() { return fecha_ultimo_ingreso; }

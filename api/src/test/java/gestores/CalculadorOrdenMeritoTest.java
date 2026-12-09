@@ -1,4 +1,4 @@
-package gestores.merito;
+package gestores;
 
 import domain.*;
 import java.util.List;

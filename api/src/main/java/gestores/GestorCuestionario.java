@@ -9,8 +9,6 @@ import domain.Cuestionario;
 import domain.Enum_estado_cuestionario;
 import domain.Resultado_por_competencia;
 import dto.BloqueCuestionarioDTO;
-import gestores.cuestionarios.CalculadorResultados;
-import gestores.cuestionarios.ProcesadorRespuestas;
 import dto.EntregaBloqueDTO;
 import dto.EstadoCuestionarioDTO;
 import dto.IngresoCuestionarioDTO;
@@ -22,7 +20,6 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.LocalDateTime;
-import java.time.temporal.ChronoUnit;
 import java.util.Base64;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -77,18 +74,11 @@ public class GestorCuestionario {
         if (!clave.matches("[A-Z0-9]{8}")) throw new SecurityException("Los datos ingresados no son válidos o no existe un cuestionario para el Candidato");
         Cuestionario q = cuestionarios.buscarPorDocumento(
                 ingreso.tipoDocumento().toUpperCase(Locale.ROOT), ingreso.documento().strip());
-        if (q == null || (q.getEstado_cuestionario() != Enum_estado_cuestionario.ACTIVO
-                && q.getEstado_cuestionario() != Enum_estado_cuestionario.EN_PROCESO)
+        if (q == null || !q.admiteAccesos()
                 || !ServicioClavesCuestionario.verificarClave(clave, q.getHash_clave_ingreso()))
             throw new SecurityException("Los datos ingresados no son válidos o no existe un cuestionario para el Candidato");
 
         LocalDateTime ahora = LocalDateTime.now(reloj);
-        if (verificarVencimiento(q, ahora)) return q;  
-        if (q.getCantidad_accesos() >= q.getCantidad_accesos_max()) {
-            q.cerrar(Enum_estado_cuestionario.INCOMPLETO, ahora);
-            cuestionarios.actualizar(q);
-            return q;
-        }
         q.registrarAcceso(ahora);
         cuestionarios.actualizar(q);
         return q;
@@ -104,9 +94,10 @@ public class GestorCuestionario {
     @Transactional
     public EstadoCuestionarioDTO iniciar(long id, int acceso) {
         Cuestionario q = cargarSesion(id, acceso);
-        if (verificarVencimiento(q, LocalDateTime.now(reloj))) return representar(q);
-        if (q.getEstado_cuestionario() == Enum_estado_cuestionario.ACTIVO) {
-            q.iniciar(LocalDateTime.now(reloj));
+        LocalDateTime ahora = LocalDateTime.now(reloj);
+        if (verificarVencimiento(q, ahora)) return representar(q);
+        if (q.puedeIniciar()) {
+            q.iniciar(ahora);
             cuestionarios.actualizar(q);
         }
         return representar(q);
@@ -117,7 +108,7 @@ public class GestorCuestionario {
         Cuestionario q = cargarSesion(id, acceso);
         LocalDateTime ahora = LocalDateTime.now(reloj);
         if (verificarVencimiento(q, ahora)) return representar(q);
-        if (q.getEstado_cuestionario() != Enum_estado_cuestionario.EN_PROCESO)
+        if (!q.puedeResponder())
             throw new IllegalStateException("Primero debés aceptar las instrucciones del cuestionario.");
         List<Bloque_cuestionario> bloques = bloqueDAO.buscarBloques(q.getId());
         Bloque_cuestionario actual = bloques.stream().filter(b -> !b.isCompleto())
@@ -138,7 +129,7 @@ public class GestorCuestionario {
     public EstadoCuestionarioDTO guardarBorrador(long id, int acceso, EntregaBloqueDTO entrega) {
         Cuestionario q = cargarSesion(id, acceso);
         if (verificarVencimiento(q, LocalDateTime.now(reloj))) return representar(q);
-        if (q.getEstado_cuestionario() != Enum_estado_cuestionario.EN_PROCESO)
+        if (!q.puedeResponder())
             throw new IllegalStateException("El cuestionario no está en proceso.");
         List<Bloque_cuestionario> bloques = bloqueDAO.buscarBloques(q.getId());
         Bloque_cuestionario pendiente = bloques.stream().filter(b -> !b.isCompleto())
@@ -157,25 +148,9 @@ public class GestorCuestionario {
     }
 
     private boolean verificarVencimiento(Cuestionario q, LocalDateTime ahora) {
-        if (q.getEstado_cuestionario() == Enum_estado_cuestionario.ACTIVO) {
-            if (q.getFecha_activacion() == null)
-                throw new IllegalStateException("El cuestionario no tiene fecha de activación.");
-            if (ahora.isAfter(q.getFecha_activacion().plusSeconds(q.getTiempo_max_activo_segundos()))) {
-                q.cerrar(Enum_estado_cuestionario.SIN_CONTESTAR, ahora);
-                cuestionarios.actualizar(q);
-                return true;
-            }
-        }
-        if (q.getEstado_cuestionario() == Enum_estado_cuestionario.EN_PROCESO) {
-            if (q.getFecha_inicio() == null)
-                throw new IllegalStateException("El cuestionario en proceso no tiene fecha de inicio.");
-            if (ahora.isAfter(q.getFecha_inicio().plusSeconds(q.getTiempo_max_segundos()))) {
-                q.cerrar(Enum_estado_cuestionario.INCOMPLETO, ahora);
-                cuestionarios.actualizar(q);
-                return true;
-            }
-        }
-        return false;
+        boolean vencido = q.verificarVencimiento(ahora);
+        if (vencido) cuestionarios.actualizar(q);
+        return vencido;
     }
 
     public EstadoCuestionarioDTO representar(Cuestionario q) {
@@ -187,15 +162,9 @@ public class GestorCuestionario {
             case SIN_CONTESTAR -> "Venció el plazo para iniciar el cuestionario.";
             default -> "";
         };
-        Long restantes = null;
-        if (q.getEstado_cuestionario() == Enum_estado_cuestionario.ACTIVO)
-            restantes = Math.max(0L, ChronoUnit.SECONDS.between(LocalDateTime.now(reloj),
-                    q.getFecha_activacion().plusSeconds(q.getTiempo_max_activo_segundos())));
-        if (q.getEstado_cuestionario() == Enum_estado_cuestionario.EN_PROCESO)
-            restantes = Math.max(0L, ChronoUnit.SECONDS.between(LocalDateTime.now(reloj),
-                    q.getFecha_inicio().plusSeconds(q.getTiempo_max_segundos())));
+        Long restantes = q.tiempoRestante(LocalDateTime.now(reloj));
         BloqueCuestionarioDTO bloque = null;
-        if (q.getEstado_cuestionario() == Enum_estado_cuestionario.EN_PROCESO) {
+        if (q.puedeResponder()) {
             List<Bloque_cuestionario> bloques = bloqueDAO.buscarBloques(q.getId());
             Bloque_cuestionario pendiente = bloques.stream().filter(b -> !b.isCompleto())
                     .findFirst().orElse(null);
@@ -241,37 +210,5 @@ public class GestorCuestionario {
         } catch (Exception e) {
             return false;
         }
-    }
-    private static List<Resultado_por_competencia> calcularResultados(Cuestionario q,
-                                                                  List<Bloque_cuestionario> bloques) {
-
-        Map<Long, List<Pregunta_por_cuestionario>> porFactor = new LinkedHashMap<>();
-        Map<Long, Competencia> competencias = new LinkedHashMap<>();
-        for (var bloque : bloques) for (var pregunta : bloque.getPreguntas()) {
-            Factor factor = pregunta.getPregunta().getFactor();
-            competencias.put(factor.getCompetencia().getId_competencia(), factor.getCompetencia());
-            porFactor.computeIfAbsent(factor.getId_factor(), k -> new ArrayList<>()).add(pregunta);
-        }
-        Map<Long, List<BigDecimal>> totalesPorCompetencia = new LinkedHashMap<>();
-        for (var preguntas : porFactor.values()) {
-            if (preguntas.size() != 2 || preguntas.stream().anyMatch(p -> !p.isCompleta()
-                    || p.getPonderacion_obtenida() == null))
-                throw new IllegalStateException("No se pueden calcular resultados: hay un factor incompleto.");
-            BigDecimal suma = preguntas.stream().map(p -> BigDecimal.valueOf(p.getPonderacion_obtenida()))
-                    .reduce(BigDecimal.ZERO, BigDecimal::add);
-            Long idCompetencia = preguntas.getFirst().getPregunta().getFactor().getCompetencia().getId_competencia();
-            totalesPorCompetencia.computeIfAbsent(idCompetencia, k -> new ArrayList<>())
-                    .add(suma.divide(BigDecimal.valueOf(2), 8, RoundingMode.HALF_UP));
-        }
-        if (totalesPorCompetencia.isEmpty())
-            throw new IllegalStateException("El cuestionario no tiene factores evaluables.");
-        List<Resultado_por_competencia> resultados = new ArrayList<>();
-        for (var entrada : totalesPorCompetencia.entrySet()) {
-            BigDecimal suma = entrada.getValue().stream().reduce(BigDecimal.ZERO, BigDecimal::add);
-            BigDecimal promedio = suma.divide(BigDecimal.valueOf(entrada.getValue().size()),
-                    2, RoundingMode.HALF_UP);
-            resultados.add(new Resultado_por_competencia(q, competencias.get(entrada.getKey()), promedio.doubleValue()));
-        }
-        return resultados;
     }
 }
