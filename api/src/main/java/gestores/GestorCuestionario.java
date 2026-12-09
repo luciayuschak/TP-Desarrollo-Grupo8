@@ -20,12 +20,10 @@ import dto.PreguntaCuestionarioDTO;
 import dto.RespuestaCuestionarioDTO;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.security.MessageDigest;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
-import java.util.Base64;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -33,8 +31,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import javax.crypto.SecretKeyFactory;
-import javax.crypto.spec.PBEKeySpec;
+import seguridad.ServicioClavesCuestionario;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -79,7 +76,7 @@ public class GestorCuestionario {
                 ingreso.tipoDocumento().toUpperCase(Locale.ROOT), ingreso.documento().strip());
         if (q == null || (q.getEstado_cuestionario() != Enum_estado_cuestionario.ACTIVO
                 && q.getEstado_cuestionario() != Enum_estado_cuestionario.EN_PROCESO)
-                || !verificarClave(clave, q.getHash_clave_ingreso()))
+                || !ServicioClavesCuestionario.verificarClave(clave, q.getHash_clave_ingreso()))
             throw new SecurityException("Los datos ingresados no son válidos o no existe un cuestionario para el Candidato");
 
         LocalDateTime ahora = LocalDateTime.now(reloj);
@@ -302,29 +299,5 @@ public class GestorCuestionario {
             resultados.add(new Resultado_por_competencia(q, competencias.get(entrada.getKey()), promedio.doubleValue()));
         }
         return resultados;
-    }
-
-
-    static boolean verificarClave(String clave, String almacenada) {
-        if (clave == null || almacenada == null) return false;
-        try {
-            String[] partes = almacenada.split(":", -1);
-            if (partes.length != 4 || !"PBKDF2WithHmacSHA256".equals(partes[0])) return false;
-            int iteraciones = Integer.parseInt(partes[1]);
-            if (iteraciones < 100_000 || iteraciones > 1_000_000) return false;
-            byte[] sal = Base64.getDecoder().decode(partes[2]);
-            byte[] hash = Base64.getDecoder().decode(partes[3]);
-            if (sal.length < 16 || hash.length != 32) return false;
-            PBEKeySpec especificacion = new PBEKeySpec(clave.toCharArray(), sal, iteraciones, 256);
-            try {
-                byte[] calculado = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
-                        .generateSecret(especificacion).getEncoded();
-                return MessageDigest.isEqual(hash, calculado);
-            } finally {
-                especificacion.clearPassword();
-            }
-        } catch (Exception e) {
-            return false;
-        }
     }
 }
