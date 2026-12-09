@@ -5,30 +5,33 @@ import dao.CuestionarioDAO;
 import dao.PreguntaPorCuestionarioDAO;
 import dao.ResultadoCompetenciaDAO;
 import domain.Bloque_cuestionario;
-import domain.Competencia;
 import domain.Cuestionario;
 import domain.Enum_estado_cuestionario;
-import domain.Factor;
-import domain.Pregunta_por_cuestionario;
 import domain.Resultado_por_competencia;
 import dto.BloqueCuestionarioDTO;
+import gestores.cuestionarios.CalculadorResultados;
+import gestores.cuestionarios.ProcesadorRespuestas;
 import dto.EntregaBloqueDTO;
 import dto.EstadoCuestionarioDTO;
 import dto.IngresoCuestionarioDTO;
 import dto.OpcionCuestionarioDTO;
 import dto.PreguntaCuestionarioDTO;
+import java.security.MessageDigest;
 import dto.RespuestaCuestionarioDTO;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.Base64;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import javax.crypto.SecretKeyFactory;
+import javax.crypto.spec.PBEKeySpec;
 import java.util.Map;
 import java.util.Set;
 import seguridad.ServicioClavesCuestionario;
@@ -119,40 +122,11 @@ public class GestorCuestionario {
         List<Bloque_cuestionario> bloques = bloqueDAO.buscarBloques(q.getId());
         Bloque_cuestionario actual = bloques.stream().filter(b -> !b.isCompleto())
                 .findFirst().orElseThrow(() -> new IllegalStateException("El cuestionario no tiene bloques pendientes."));
-        if (entrega == null || entrega.numeroBloque() != actual.getNumero_de_bloque()
-                || entrega.respuestas() == null)
-            throw new IllegalArgumentException("El bloque solicitado no corresponde al bloque pendiente.");
-        if (entrega.respuestas().size() != actual.getPreguntas().size())
-            throw new IllegalArgumentException("Debés responder todas las preguntas del bloque.");
-
-        Map<Long, Long> respuestas = new HashMap<>();
-        for (RespuestaCuestionarioDTO respuesta : entrega.respuestas()) {
-            if (respuesta == null || respuesta.idPreguntaCuestionario() == null || respuesta.idItem() == null
-                    || respuestas.putIfAbsent(respuesta.idPreguntaCuestionario(), respuesta.idItem()) != null)
-                throw new IllegalArgumentException("Las respuestas deben ser únicas y completas.");
-        }
-
-
-        Map<Long, domain.Ponderacion_respuesta> opcionesValidadas = new HashMap<>();
-        for (Pregunta_por_cuestionario pregunta : actual.getPreguntas()) {
-            Long idRespuesta = respuestas.get(pregunta.getId_pregunta_cuestionario());
-            if (idRespuesta == null)
-                throw new IllegalArgumentException("Falta responder la pregunta: "
-                        + pregunta.getPregunta().getPregunta());
-            var ponderacion = pregunta.getPregunta().getPonderacionRespuestas().stream()
-                    .filter(p -> p.getItem_respuesta().getId_item_respuesta().equals(idRespuesta))
-                    .findFirst().orElseThrow(() -> new IllegalArgumentException("Respuesta inválida para una pregunta del bloque."));
-            opcionesValidadas.put(pregunta.getId_pregunta_cuestionario(), ponderacion);
-        }
-        for (Pregunta_por_cuestionario pregunta : actual.getPreguntas()) {
-            var opcion = opcionesValidadas.get(pregunta.getId_pregunta_cuestionario());
-            pregunta.responder(opcion.getItem_respuesta(), opcion.getPonderacion());
-        }
-        actual.marcarCompleto();
+        ProcesadorRespuestas.completar(actual, entrega);
         preguntaCuestionarioDAO.guardarRespuestas(actual);
         bloqueDAO.cerrar(actual);
         if (bloques.stream().allMatch(Bloque_cuestionario::isCompleto)) {
-            List<Resultado_por_competencia> resultados = calcularResultados(q, bloques);
+            List<Resultado_por_competencia> resultados = CalculadorResultados.calcular(q, bloques);
             resultadoDAO.guardarResultados(resultados);
             q.cerrar(Enum_estado_cuestionario.COMPLETO, ahora);
             cuestionarios.actualizar(q);
@@ -169,30 +143,7 @@ public class GestorCuestionario {
         List<Bloque_cuestionario> bloques = bloqueDAO.buscarBloques(q.getId());
         Bloque_cuestionario pendiente = bloques.stream().filter(b -> !b.isCompleto())
                 .findFirst().orElseThrow(() -> new IllegalStateException("No hay un bloque pendiente."));
-        if (entrega == null || entrega.numeroBloque() != pendiente.getNumero_de_bloque()
-                || entrega.respuestas() == null)
-            throw new IllegalArgumentException("El borrador no corresponde al bloque actual.");
-        Map<Long, Long> respuestas = new HashMap<>();
-        Set<Long> preguntasPermitidas = new HashSet<>();
-        for (var pregunta : pendiente.getPreguntas())
-            preguntasPermitidas.add(pregunta.getId_pregunta_cuestionario());
-        for (var r : entrega.respuestas()) {
-            if (r == null || r.idPreguntaCuestionario() == null || r.idItem() == null
-                    || !preguntasPermitidas.contains(r.idPreguntaCuestionario())
-                    || respuestas.putIfAbsent(r.idPreguntaCuestionario(), r.idItem()) != null)
-                throw new IllegalArgumentException("El borrador contiene respuestas inválidas.");
-        }
-        for (var pregunta : pendiente.getPreguntas()) {
-            Long idItem = respuestas.get(pregunta.getId_pregunta_cuestionario());
-            if (idItem == null) {
-                pregunta.guardarBorrador(null, null);
-                continue;
-            }
-            var opcion = pregunta.getPregunta().getPonderacionRespuestas().stream()
-                    .filter(o -> o.getItem_respuesta().getId_item_respuesta().equals(idItem))
-                    .findFirst().orElseThrow(() -> new IllegalArgumentException("Una respuesta del borrador no existe."));
-            pregunta.guardarBorrador(opcion.getItem_respuesta(), opcion.getPonderacion());
-        }
+        ProcesadorRespuestas.guardarBorrador(pendiente, entrega);
         preguntaCuestionarioDAO.guardarBorrador(pendiente);
         return representar(q);
     }
@@ -268,6 +219,29 @@ public class GestorCuestionario {
                 q.getTiempo_max_segundos(), q.getFecha_ultimo_ingreso());
     }
 
+
+    static boolean verificarClave(String clave, String almacenada) {
+        if (clave == null || almacenada == null) return false;
+        try {
+            String[] partes = almacenada.split(":", -1);
+            if (partes.length != 4 || !"PBKDF2WithHmacSHA256".equals(partes[0])) return false;
+            int iteraciones = Integer.parseInt(partes[1]);
+            if (iteraciones < 100_000 || iteraciones > 1_000_000) return false;
+            byte[] sal = Base64.getDecoder().decode(partes[2]);
+            byte[] hash = Base64.getDecoder().decode(partes[3]);
+            if (sal.length < 16 || hash.length != 32) return false;
+            PBEKeySpec especificacion = new PBEKeySpec(clave.toCharArray(), sal, iteraciones, 256);
+            try {
+                byte[] calculado = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
+                        .generateSecret(especificacion).getEncoded();
+                return MessageDigest.isEqual(hash, calculado);
+            } finally {
+                especificacion.clearPassword();
+            }
+        } catch (Exception e) {
+            return false;
+        }
+    }
     private static List<Resultado_por_competencia> calcularResultados(Cuestionario q,
                                                                   List<Bloque_cuestionario> bloques) {
 
