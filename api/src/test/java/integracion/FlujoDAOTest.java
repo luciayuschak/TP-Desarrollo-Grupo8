@@ -5,7 +5,7 @@ import dao.EmpresaDAO;
 import dao.UsuarioDAO;
 import dto.*;
 import gestores.GestorCuestionario;
-import gestores.GestorDocumento;
+import gestores.GestorOrdenMerito;
 import gestores.GestorEvaluacion;
 import gestores.GestorPreguntas;
 import java.math.BigDecimal;
@@ -29,7 +29,7 @@ class FlujoDAOTest {
     @Autowired private GestorPreguntas preguntas;
     @Autowired private GestorEvaluacion evaluaciones;
     @Autowired private GestorCuestionario cuestionarios;
-    @Autowired private GestorDocumento documentos;
+    @Autowired private GestorOrdenMerito ordenMerito;
     @Autowired private EmpresaDAO empresas;
     @Autowired private UsuarioDAO usuarios;
 
@@ -70,7 +70,7 @@ class FlujoDAOTest {
         var creada = evaluaciones.finalizar(new SolicitudEvaluacionDTO(puesto, previa.candidatos(), "Convocatoria", "Prueba DAO"));
         assertEquals("Prueba DAO", jdbc.queryForObject("SELECT descripcion FROM evaluacion WHERE id_evaluacion = ?", String.class, creada.idEvaluacion()));
         assertNotNull(jdbc.queryForObject("SELECT fecha_inicio FROM evaluacion WHERE id_evaluacion = ?", java.sql.Timestamp.class, creada.idEvaluacion()));
-        assertEquals(1, documentos.buscarEvaluaciones(puesto).size());
+        assertEquals(1, ordenMerito.buscarEvaluaciones(puesto).size());
         assertThrows(IllegalStateException.class, () -> evaluaciones.verificarCandidatos(List.of(candidato)));
 
 
@@ -109,7 +109,7 @@ class FlujoDAOTest {
         }
         assertEquals(2, contestadas);
         assertEquals("COMPLETO", estado.estado());
-        var merito = documentos.emitirOrdenMerito(new SolicitudMeritoDTO(puesto, false, List.of(creada.idEvaluacion())));
+        var merito = ordenMerito.emitirOrdenMerito(new SolicitudMeritoDTO(puesto, false, List.of(creada.idEvaluacion())));
         assertEquals(1, merito.candidatos().size());
         assertEquals("Prueba DAO", merito.evaluaciones().getFirst().descripcion());
         assertNotNull(merito.evaluaciones().getFirst().fechaFin());
@@ -121,7 +121,7 @@ class FlujoDAOTest {
         assertEquals("DAO", estado.apellido());
         assertEquals(documento, estado.documento());
         assertNotNull(estado.fechaUltimoIngreso());
-        var grilla = documentos.buscarPuestos(new BusquedaPuestoDTO(String.valueOf(puesto), null, null));
+        var grilla = ordenMerito.buscarPuestos(new BusquedaPuestoDTO(String.valueOf(puesto), null, null));
         assertEquals(1, grilla.size());
         assertEquals(1, grilla.getFirst().candidatos());
         assertEquals(1, grilla.getFirst().evaluacionesCompletas());
@@ -173,7 +173,7 @@ class FlujoDAOTest {
             assertEquals(2, cantidad);
             assertEquals("COMPLETO", estado.estado());
         }
-        var reporte = documentos.emitirOrdenMerito(new SolicitudMeritoDTO(puesto, false, List.of(creada.idEvaluacion())));
+        var reporte = ordenMerito.emitirOrdenMerito(new SolicitudMeritoDTO(puesto, false, List.of(creada.idEvaluacion())));
         assertEquals(3, reporte.candidatos().size());
         for (var detalle : reporte.candidatos()) {
             assertEquals(8.0, detalle.puntajeObtenido().doubleValue());

@@ -6,7 +6,7 @@ import dto.OrdenMeritoDTO;
 import dto.PuestoListadoDTO;
 import dto.PuestoOpcionDTO;
 import dto.SolicitudMeritoDTO;
-import gestores.GestorDocumento;
+import gestores.GestorOrdenMerito;
 import java.util.List;
 import java.util.Map;
 import org.springframework.http.ResponseEntity;
@@ -24,8 +24,8 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/orden-merito")
 @CrossOrigin(origins = "http://localhost:3000", allowCredentials = "true")
 public class OrdenMeritoControlador {
-    private final GestorDocumento gestor;
-    public OrdenMeritoControlador(GestorDocumento gestor) { this.gestor = gestor; }
+    private final GestorOrdenMerito gestor;
+    public OrdenMeritoControlador(GestorOrdenMerito gestor) { this.gestor = gestor; }
 
     @GetMapping("/opciones/puestos")
     public List<PuestoOpcionDTO> opcionesPuestos() { return gestor.listarOpcionesPuestos(); }

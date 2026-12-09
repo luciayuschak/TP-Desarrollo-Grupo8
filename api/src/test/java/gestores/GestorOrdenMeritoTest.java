@@ -27,14 +27,14 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
-class GestorDocumentoTest {
+class GestorOrdenMeritoTest {
     private PuestoDAO puestoDAO;
     private EvaluacionDAO evaluacionDAO;
     private CandidatoDAO candidatoDAO;
     private CaracteristicaPuestoDAO caracteristicaDAO;
     private ResultadoCompetenciaDAO resultadoDAO;
     private dao.PreguntaPorCuestionarioDAO preguntaCuestionarioDAO;
-    private GestorDocumento gestor;
+    private GestorOrdenMerito gestor;
 
     @BeforeEach
     void iniciar() {
@@ -44,7 +44,7 @@ class GestorDocumentoTest {
         caracteristicaDAO = mock(CaracteristicaPuestoDAO.class);
         resultadoDAO = mock(ResultadoCompetenciaDAO.class);
         preguntaCuestionarioDAO = mock(dao.PreguntaPorCuestionarioDAO.class);
-        gestor = new GestorDocumento(puestoDAO, evaluacionDAO, candidatoDAO, caracteristicaDAO, resultadoDAO, preguntaCuestionarioDAO);
+        gestor = new GestorOrdenMerito(puestoDAO, evaluacionDAO, candidatoDAO, caracteristicaDAO, resultadoDAO, preguntaCuestionarioDAO, new GestorDocumento());
     }
 
     private void configurarPuesto() {

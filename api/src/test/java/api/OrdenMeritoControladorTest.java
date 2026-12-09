@@ -5,6 +5,7 @@ import dao.CaracteristicaPuestoDAO;
 import dao.EvaluacionDAO;
 import dao.PuestoDAO;
 import dao.ResultadoCompetenciaDAO;
+import gestores.GestorOrdenMerito;
 import gestores.GestorDocumento;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
@@ -14,7 +15,7 @@ import static org.mockito.Mockito.*;
 class OrdenMeritoControladorTest {
     @Test
     void devuelve400ParaBusquedaSinFiltros() {
-        var gestor = new GestorDocumento(mock(PuestoDAO.class), mock(EvaluacionDAO.class), mock(CandidatoDAO.class), mock(CaracteristicaPuestoDAO.class), mock(ResultadoCompetenciaDAO.class), mock(dao.PreguntaPorCuestionarioDAO.class));
+        var gestor = new GestorOrdenMerito(mock(PuestoDAO.class), mock(EvaluacionDAO.class), mock(CandidatoDAO.class), mock(CaracteristicaPuestoDAO.class), mock(ResultadoCompetenciaDAO.class), mock(dao.PreguntaPorCuestionarioDAO.class), new GestorDocumento());
         var controlador = new OrdenMeritoControlador(gestor);
         var excepcion = assertThrows(IllegalArgumentException.class,
                 () -> controlador.buscarPuestos("", " ", null));
@@ -23,7 +24,7 @@ class OrdenMeritoControladorTest {
 
     @Test
     void devuelve409CuandoNoHayEvaluaciones() {
-        var controlador = new OrdenMeritoControlador(mock(GestorDocumento.class));
+        var controlador = new OrdenMeritoControlador(mock(GestorOrdenMerito.class));
         assertEquals(HttpStatus.CONFLICT,
                 controlador.manejarEstadoInvalido(new IllegalStateException("Sin evaluaciones")).getStatusCode());
     }
