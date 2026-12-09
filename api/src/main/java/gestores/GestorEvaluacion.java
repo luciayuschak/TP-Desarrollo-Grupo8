@@ -30,19 +30,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
-import javax.crypto.SecretKeyFactory;
-import javax.crypto.spec.PBEKeySpec;
+import seguridad.ServicioClavesCuestionario;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class GestorEvaluacion {
-    private static final String ALFANUMERICO = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
-    private static final String LETRAS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-    private static final String DIGITOS = "0123456789";
     private static final SecureRandom ALEATORIO = new SecureRandom();
-    private static final int ITERACIONES_CLAVE = 160_000;
 
     private final EvaluacionDAO evaluaciones;
     private final PuestoDAO puestos;
@@ -118,7 +113,7 @@ public class GestorEvaluacion {
         var resultado = candidatos.stream()
                 .map(c -> {
                     String clave;
-                    do { clave = generarClave(); } while (!claves.add(clave));
+                    do { clave = ServicioClavesCuestionario.generarClave(); } while (!claves.add(clave));
                     return convertir(c, clave);
                 })
                 .sorted(Comparator.comparing(CandidatoEvaluacionDTO::apellido)
@@ -131,10 +126,7 @@ public class GestorEvaluacion {
     public ResultadoEvaluacionDTO finalizar(SolicitudEvaluacionDTO solicitud) {
         List<Integer> numeros = numeros(solicitud);
         validarNumeros(numeros);
-        if (solicitud.candidatos().stream().anyMatch(c -> c.claveIngreso() == null ||
-                c.claveIngreso().length() != 8 || !c.claveIngreso().matches("[A-Z0-9]{8}") ||
-                c.claveIngreso().chars().noneMatch(Character::isLetter) ||
-                c.claveIngreso().chars().noneMatch(Character::isDigit)))
+        if (solicitud.candidatos().stream().anyMatch(c -> !ServicioClavesCuestionario.tieneFormatoValido(c.claveIngreso())))
             throw new IllegalArgumentException("Las claves deben tener 8 caracteres, con letras y números.");
         Set<String> claves = solicitud.candidatos().stream()
                 .map(CandidatoEvaluacionDTO::claveIngreso).collect(Collectors.toSet());
@@ -174,7 +166,7 @@ public class GestorEvaluacion {
         for (var candidato : candidatos) {
             evaluacion.agregarCandidato(candidato);
             var cuestionario = new Cuestionario(evaluacion, candidato,
-                    calcularHash(clavesPorCandidato.get(candidato.getNro_candidato())));
+                    ServicioClavesCuestionario.calcularHash(clavesPorCandidato.get(candidato.getNro_candidato())));
             List<Pregunta> modelo = modeloComun.sortear(ALEATORIO);
             for (int inicio = 0; inicio < modelo.size(); inicio += preguntasPorBloque) {
                 var bloque = new Bloque_cuestionario(cuestionario, inicio / preguntasPorBloque + 1);
@@ -264,33 +256,4 @@ public class GestorEvaluacion {
                 usuario.getNombre(), usuario.getTipo_documento().name(), usuario.getDocumento(), clave);
     }
 
-    private static String generarClave() {
-        char[] caracteres = new char[8];
-        caracteres[0] = LETRAS.charAt(ALEATORIO.nextInt(LETRAS.length()));
-        caracteres[1] = DIGITOS.charAt(ALEATORIO.nextInt(DIGITOS.length()));
-        for (int i = 2; i < caracteres.length; i++)
-            caracteres[i] = ALFANUMERICO.charAt(ALEATORIO.nextInt(ALFANUMERICO.length()));
-        for (int i = caracteres.length - 1; i > 0; i--) {
-            int j = ALEATORIO.nextInt(i + 1);
-            char aux = caracteres[i]; caracteres[i] = caracteres[j]; caracteres[j] = aux;
-        }
-        return new String(caracteres);
-    }
-
-    private static String calcularHash(String clave) {
-        byte[] sal = new byte[16];
-        ALEATORIO.nextBytes(sal);
-        var especificacion = new PBEKeySpec(clave.toCharArray(), sal, ITERACIONES_CLAVE, 256);
-        try {
-            byte[] hash = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
-                    .generateSecret(especificacion).getEncoded();
-            return "PBKDF2WithHmacSHA256:" + ITERACIONES_CLAVE + ":"
-                    + java.util.Base64.getEncoder().encodeToString(sal) + ":"
-                    + java.util.Base64.getEncoder().encodeToString(hash);
-        } catch (Exception e) {
-            throw new IllegalStateException("No fue posible proteger la clave de ingreso.", e);
-        } finally {
-            especificacion.clearPassword();
-        }
-    }
 }
