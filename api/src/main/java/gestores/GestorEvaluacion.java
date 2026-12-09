@@ -96,13 +96,15 @@ public class GestorEvaluacion {
                         .toList());
     }
 
+    @Transactional(noRollbackFor = CandidatosConCuestionarioPendienteException.class)
     public void verificarCandidatos(List<Integer> numeros) {
         validarNumeros(numeros);
-        var candidatos = candidatoDAO.buscarPorNumeros(numeros);
+        var candidatos = candidatoDAO.bloquearYBuscarCandidatos(numeros);
         comprobarCandidatos(numeros, candidatos);
         comprobarPendientes(numeros);
     }
 
+    @Transactional(noRollbackFor = CandidatosConCuestionarioPendienteException.class)
     public PreparacionEvaluacionDTO preparar(SolicitudEvaluacionDTO solicitud) {
         List<Integer> numeros = numeros(solicitud);
         verificarCandidatos(numeros);
@@ -122,7 +124,7 @@ public class GestorEvaluacion {
         return new PreparacionEvaluacionDTO(puesto, resultado);
     }
 
-    @Transactional
+    @Transactional(noRollbackFor = CandidatosConCuestionarioPendienteException.class)
     public ResultadoEvaluacionDTO finalizar(SolicitudEvaluacionDTO solicitud) {
         List<Integer> numeros = numeros(solicitud);
         validarNumeros(numeros);
@@ -242,9 +244,14 @@ public class GestorEvaluacion {
     }
 
     private void comprobarPendientes(List<Integer> numeros) {
+        var cuestionariosPendientes = cuestionarioDAO.buscarPendientesPorCandidatos(numeros);
+        var ahora = LocalDateTime.now();
+        for (var cuestionario : cuestionariosPendientes) {
+            if (cuestionario.verificarVencimiento(ahora)) cuestionarioDAO.actualizar(cuestionario);
+        }
         var pendientes = candidatoDAO.buscarConCuestionarioPendiente(numeros);
         if (!pendientes.isEmpty())
-            throw new IllegalStateException("Ya poseen cuestionarios activos o en proceso: "
+            throw new CandidatosConCuestionarioPendienteException("Ya poseen cuestionarios activos o en proceso: "
                     + pendientes.stream().map(c -> c.getUsuario().getApellido() + ", "
                     + c.getUsuario().getNombre() + " (N.º " + c.getNro_candidato() + ")")
                     .collect(Collectors.joining("; ")) + ".");

@@ -179,6 +179,34 @@ class FlujoDAOTest {
             assertEquals(8.0, detalle.puntajeObtenido().doubleValue());
             assertEquals(8.0, detalle.puntajeMaximo().doubleValue());
         }
+        // La segunda evaluación vence sin que dos candidatos vuelvan a ingresar.
+        var segunda = evaluaciones.finalizar(new SolicitudEvaluacionDTO(puesto, previa.candidatos()));
+        var numeros = creada.candidatos().stream().map(CandidatoEvaluacionDTO::nroCandidato).toList();
+        jdbc.update("""
+                UPDATE cuestionario SET fecha_activacion = LOCALTIMESTAMP - INTERVAL '2 days',
+                    tiempo_max_activo_segundos = 60
+                WHERE id_evaluacion = ? AND nro_candidato = ?
+                """, segunda.idEvaluacion(), numeros.get(0));
+        jdbc.update("""
+                UPDATE cuestionario SET estado_cuestionario = 'EN_PROCESO',
+                    fecha_activacion = LOCALTIMESTAMP - INTERVAL '2 days',
+                    fecha_inicio = LOCALTIMESTAMP - INTERVAL '1 day', tiempo_max_segundos = 60
+                WHERE id_evaluacion = ? AND nro_candidato = ?
+                """, segunda.idEvaluacion(), numeros.get(1));
+        assertThrows(IllegalStateException.class, () -> evaluaciones.verificarCandidatos(numeros));
+        assertEquals("SIN_CONTESTAR", jdbc.queryForObject("SELECT estado_cuestionario FROM cuestionario WHERE id_evaluacion = ? AND nro_candidato = ?", String.class, segunda.idEvaluacion(), numeros.get(0)));
+        assertEquals("INCOMPLETO", jdbc.queryForObject("SELECT estado_cuestionario FROM cuestionario WHERE id_evaluacion = ? AND nro_candidato = ?", String.class, segunda.idEvaluacion(), numeros.get(1)));
+        assertEquals("ACTIVO", jdbc.queryForObject("SELECT estado_cuestionario FROM cuestionario WHERE id_evaluacion = ? AND nro_candidato = ?", String.class, segunda.idEvaluacion(), numeros.get(2)));
+        assertEquals(2, jdbc.queryForObject("SELECT COUNT(*) FROM cuestionario WHERE id_evaluacion = ? AND fecha_fin IS NOT NULL", Integer.class, segunda.idEvaluacion()));
+        var nueva = evaluaciones.finalizar(new SolicitudEvaluacionDTO(puesto, previa.candidatos().subList(0, 2)));
+        assertEquals(2, jdbc.queryForObject("SELECT COUNT(*) FROM cuestionario WHERE id_evaluacion = ? AND estado_cuestionario = 'ACTIVO'", Integer.class, nueva.idEvaluacion()));
+        assertEquals(3, jdbc.queryForObject("SELECT COUNT(*) FROM cuestionario WHERE id_evaluacion = ? AND estado_cuestionario = 'COMPLETO'", Integer.class, creada.idEvaluacion()));
+
+        // Finalizar también debe cerrar un vencido sin una comprobación previa.
+        jdbc.update("UPDATE cuestionario SET fecha_activacion = LOCALTIMESTAMP - INTERVAL '2 days', tiempo_max_activo_segundos = 60 WHERE id_evaluacion = ? AND nro_candidato = ?", segunda.idEvaluacion(), numeros.get(2));
+        var directa = evaluaciones.finalizar(new SolicitudEvaluacionDTO(puesto, previa.candidatos().subList(2, 3)));
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM cuestionario WHERE id_evaluacion = ? AND estado_cuestionario = 'ACTIVO'", Integer.class, directa.idEvaluacion()));
+        assertEquals("SIN_CONTESTAR", jdbc.queryForObject("SELECT estado_cuestionario FROM cuestionario WHERE id_evaluacion = ? AND nro_candidato = ?", String.class, segunda.idEvaluacion(), numeros.get(2)));
     }
 
     private long id(String sql, Object... parametros) {

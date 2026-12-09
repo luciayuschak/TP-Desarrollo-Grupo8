@@ -96,6 +96,55 @@ class GestorEvaluacionTest {
         when(bloqueDAO.guardar(anyLong(), any())).thenReturn(201L, 202L, 203L, 204L);
     }
 
+    private Cuestionario pendiente(long id, domain.Enum_estado_cuestionario estado, boolean vencido) {
+        var ahora = java.time.LocalDateTime.now();
+        var fecha = ahora.minusSeconds(vencido ? 3600 : 0);
+        return new Cuestionario(id, estado, fecha,
+                estado == domain.Enum_estado_cuestionario.EN_PROCESO ? fecha : null,
+                null, null, 1, 5, 1800, 1800, "hash", null, ana);
+    }
+
+    @Test
+    void cierraActivosYEnProcesoVencidosAntesDeConsultarDisponibilidad() {
+        var activo = pendiente(1, domain.Enum_estado_cuestionario.ACTIVO, true);
+        var iniciado = pendiente(2, domain.Enum_estado_cuestionario.EN_PROCESO, true);
+        when(cuestionarioDAO.buscarPendientesPorCandidatos(anyList())).thenReturn(List.of(activo, iniciado));
+        gestor.verificarCandidatos(List.of(1, 2));
+        assertEquals(domain.Enum_estado_cuestionario.SIN_CONTESTAR, activo.getEstado_cuestionario());
+        assertEquals(domain.Enum_estado_cuestionario.INCOMPLETO, iniciado.getEstado_cuestionario());
+        assertNotNull(activo.getFecha_fin());
+        assertNotNull(iniciado.getFecha_fin());
+        var orden = inOrder(candidatoDAO, cuestionarioDAO);
+        orden.verify(candidatoDAO).bloquearYBuscarCandidatos(anyList());
+        orden.verify(cuestionarioDAO).buscarPendientesPorCandidatos(anyList());
+        orden.verify(cuestionarioDAO).actualizar(activo);
+        orden.verify(cuestionarioDAO).actualizar(iniciado);
+        orden.verify(candidatoDAO).buscarConCuestionarioPendiente(anyList());
+    }
+
+    @Test
+    void noCierraCuestionariosVigentesNiPermiteReevaluarlos() {
+        var activo = pendiente(1, domain.Enum_estado_cuestionario.ACTIVO, false);
+        var iniciado = pendiente(2, domain.Enum_estado_cuestionario.EN_PROCESO, false);
+        when(cuestionarioDAO.buscarPendientesPorCandidatos(anyList())).thenReturn(List.of(activo, iniciado));
+        when(candidatoDAO.buscarConCuestionarioPendiente(anyList())).thenReturn(List.of(ana));
+        assertThrows(CandidatosConCuestionarioPendienteException.class, () -> gestor.verificarCandidatos(List.of(1, 2)));
+        verify(cuestionarioDAO, never()).actualizar(any());
+        assertNull(activo.getFecha_fin());
+        assertNull(iniciado.getFecha_fin());
+    }
+
+    @Test
+    void finalizarVuelveAComprobarVencimientoAntesDeGuardar() {
+        var activo = pendiente(1, domain.Enum_estado_cuestionario.ACTIVO, true);
+        when(cuestionarioDAO.buscarPendientesPorCandidatos(anyList())).thenReturn(List.of(activo));
+        gestor.finalizar(solicitud("A1234567", "B1234567"));
+        var orden = inOrder(cuestionarioDAO, evaluaciones);
+        orden.verify(cuestionarioDAO).actualizar(activo);
+        orden.verify(evaluaciones).guardar(any());
+        assertEquals(domain.Enum_estado_cuestionario.SIN_CONTESTAR, activo.getEstado_cuestionario());
+    }
+
     @Test
     void noBuscarSinFiltros() {
         assertThrows(IllegalArgumentException.class, () -> gestor.buscarCandidatos("", "", null));
@@ -112,7 +161,7 @@ class GestorEvaluacionTest {
 
     @Test
     void noPrepararCandidatosInexistentes() {
-        when(candidatoDAO.buscarPorNumeros(anyList())).thenReturn(List.of(ana));
+        when(candidatoDAO.bloquearYBuscarCandidatos(anyList())).thenReturn(List.of(ana));
         assertThrows(IllegalArgumentException.class, () -> gestor.preparar(solicitud(null, null)));
     }
 

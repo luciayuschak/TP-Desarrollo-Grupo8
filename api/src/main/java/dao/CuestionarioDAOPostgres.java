@@ -13,6 +13,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
+import java.util.List;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
@@ -97,6 +98,18 @@ public class CuestionarioDAOPostgres implements CuestionarioDAO {
                 new MapSqlParameterSource("id", idCuestionario),
                 (rs, fila) -> cuestionario(rs));
         return encontrados.isEmpty() ? null : encontrados.getFirst();
+    }
+
+    @Override
+    public List<Cuestionario> buscarPendientesPorCandidatos(List<Integer> numeros) {
+        if (numeros.isEmpty()) return List.of();
+        return jdbc.query(DATOS + """
+                WHERE q.nro_candidato IN (:numeros)
+                  AND q.estado_cuestionario IN ('ACTIVO', 'EN_PROCESO')
+                ORDER BY q.nro_candidato, q.id_cuestionario
+                FOR UPDATE OF q
+                """, new MapSqlParameterSource("numeros", numeros),
+                (rs, fila) -> cuestionario(rs));
     }
 
     @Override
