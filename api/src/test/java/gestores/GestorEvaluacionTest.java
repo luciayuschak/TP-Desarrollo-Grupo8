@@ -21,6 +21,7 @@ import domain.Usuario;
 import domain.Enum_tipo_documento;
 import dto.CandidatoEvaluacionDTO;
 import dto.SolicitudEvaluacionDTO;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.BeforeEach;
@@ -40,7 +41,7 @@ class GestorEvaluacionTest {
     private BloqueCuestionarioDAO bloqueDAO;
     private PreguntaPorCuestionarioDAO preguntaCuestionarioDAO;
     private GestorEvaluacion gestor;
-    private final Competencia java = new Competencia(10L, "JAVA") {};
+    private final Competencia competenciaJava = new Competencia(10L, "JAVA") {};
     private final Competencia equipo = new Competencia(11L, "EQUIPO") {};
     private final Puesto puesto = new Puesto(100, "DESARROLLADOR", new Empresa(1L, "EMPRESA"));
     private final Candidato ana = candidato(1, "ANA", "GARCÍA");
@@ -81,11 +82,12 @@ class GestorEvaluacionTest {
         when(candidatoDAO.buscarPorNumeros(anyList())).thenReturn(List.of(ana, bruno));
         when(candidatoDAO.bloquearYBuscarCandidatos(anyList())).thenReturn(List.of(ana, bruno));
         when(candidatoDAO.buscarConCuestionarioPendiente(anyList())).thenReturn(List.of());
+        when(cuestionarioDAO.buscarPendientesPorCandidatos(anyList())).thenReturn(List.of());
         when(caracteristicaDAO.buscarCaracteristicas(eq(100))).thenReturn(List.of(
-                new Caracteristica_puesto(java, 60.0), new Caracteristica_puesto(equipo, 50.0)));
+                new Caracteristica_puesto(competenciaJava, 60.0), new Caracteristica_puesto(equipo, 50.0)));
         when(preguntaDAO.buscarPreguntasEvaluables(eq(100))).thenReturn(List.of(
-                pregunta(1, 101, java), pregunta(2, 101, java), pregunta(3, 101, java),
-                pregunta(4, 102, java), pregunta(5, 102, java),
+                pregunta(1, 101, competenciaJava), pregunta(2, 101, competenciaJava), pregunta(3, 101, competenciaJava),
+                pregunta(4, 102, competenciaJava), pregunta(5, 102, competenciaJava),
                 pregunta(6, 103, equipo), pregunta(7, 103, equipo)));
         doAnswer(invocacion -> {
             Evaluacion evaluacion = invocacion.getArgument(0);
@@ -97,7 +99,7 @@ class GestorEvaluacionTest {
     }
 
     private Cuestionario pendiente(long id, domain.Enum_estado_cuestionario estado, boolean vencido) {
-        var ahora = java.time.LocalDateTime.now();
+        var ahora = LocalDateTime.now();
         var fecha = ahora.minusSeconds(vencido ? 3600 : 0);
         return new Cuestionario(id, estado, fecha,
                 estado == domain.Enum_estado_cuestionario.EN_PROCESO ? fecha : null,
@@ -168,7 +170,7 @@ class GestorEvaluacionTest {
     @Test
     void competenciaSinFactorDeDosPreguntasNoEsEvaluable() {
         when(preguntaDAO.buscarPreguntasEvaluables(eq(100))).thenReturn(List.of(
-                pregunta(1, 101, java), pregunta(2, 101, java), pregunta(3, 102, equipo)));
+                pregunta(1, 101, competenciaJava), pregunta(2, 101, competenciaJava), pregunta(3, 102, equipo)));
         var vista = gestor.obtenerPuesto(100);
         assertFalse(vista.competencias().stream().filter(c -> c.nombre().equals("EQUIPO"))
                 .findFirst().orElseThrow().evaluable());
@@ -251,10 +253,13 @@ class GestorEvaluacionTest {
     @Test
     void revalidaPendientesDuranteFinalizacion() {
         when(candidatoDAO.buscarConCuestionarioPendiente(anyList())).thenReturn(List.of(bruno));
-        assertThrows(IllegalStateException.class,
+        assertThrows(CandidatosConCuestionarioPendienteException.class,
                 () -> gestor.finalizar(solicitud("A1234567", "B1234567")));
         verify(evaluaciones, never()).guardar(any());
-        verifyNoInteractions(cuestionarioDAO, bloqueDAO, preguntaCuestionarioDAO);
+        verify(cuestionarioDAO).buscarPendientesPorCandidatos(List.of(1, 2));
+        verify(cuestionarioDAO, never()).actualizar(any());
+        verify(cuestionarioDAO, never()).guardar(any());
+        verifyNoInteractions(bloqueDAO, preguntaCuestionarioDAO);
     }
 
     @Test
