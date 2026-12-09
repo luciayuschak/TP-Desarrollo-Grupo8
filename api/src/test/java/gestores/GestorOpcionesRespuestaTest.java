@@ -12,6 +12,8 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import static org.mockito.Mockito.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class GestorOpcionesRespuestaTest {
@@ -140,4 +142,85 @@ class GestorOpcionesRespuestaTest {
         assertTrue(error.getMessage().contains("recuperar"));
     }
 
+    @Test
+    void rechazaListaNulaAntesDeConsultarLosDao() {
+        var tipos = mock(TipoRespuestaDAO.class);
+        var items = mock(ItemRespuestaDAO.class);
+        var servicio = new GestorOpcionesRespuesta(tipos, items);
+        var error = assertThrows(IllegalArgumentException.class, () -> servicio.darDeAlta(
+                new AltaOpcionRespuestaDTO("ESCALA", "D", null)));
+        assertEquals("Ingresar al menos dos alternativas.", error.getMessage());
+        verifyNoInteractions(tipos, items);
+    }
+
+    @Test
+    void rechazaNombreDuplicadoSinPersistirTipoNiAlternativas() {
+        var tipos = mock(TipoRespuestaDAO.class);
+        var items = mock(ItemRespuestaDAO.class);
+        when(tipos.existeNombreTipoRespuesta("ESCALA NUEVA")).thenReturn(true);
+        var servicio = new GestorOpcionesRespuesta(tipos, items);
+        assertThrows(IllegalStateException.class, () -> servicio.darDeAlta(
+                datos(alternativa(1, "A"), alternativa(2, "B"))));
+        verify(tipos).existeNombreTipoRespuesta("ESCALA NUEVA");
+        verifyNoMoreInteractions(tipos);
+        verifyNoInteractions(items);
+    }
+
+    @Test
+    void persistePrimeroElTipoYLuegoLasAlternativasOrdenadasAntesDeRecuperar() {
+        var tipos = mock(TipoRespuestaDAO.class);
+        var items = mock(ItemRespuestaDAO.class);
+        var servicio = new GestorOpcionesRespuesta(tipos, items);
+        when(tipos.guardarTipoRespuesta(any(Tipo_respuesta.class))).thenReturn(50L);
+        when(tipos.buscarTipoPorId(50L)).thenReturn(Optional.of(new Tipo_respuesta(
+                50L, "ESCALA NUEVA", "DESCRIPCIÓN", List.of(
+                new Item_respuesta(90L, 1, "SÍ"), new Item_respuesta(91L, 2, "NO")))));
+
+        var resultado = servicio.darDeAlta(datos(
+                new Alternativa(new BigDecimal("2.00"), " no "),
+                new Alternativa(new BigDecimal("1.0"), " sí ")));
+
+        var tipo = ArgumentCaptor.forClass(Tipo_respuesta.class);
+        var item = ArgumentCaptor.forClass(Item_respuesta.class);
+        var pasos = inOrder(tipos, items);
+        pasos.verify(tipos).existeNombreTipoRespuesta("ESCALA NUEVA");
+        pasos.verify(tipos).guardarTipoRespuesta(tipo.capture());
+        pasos.verify(items, times(2)).guardarItemRespuesta(eq(50L), item.capture());
+        pasos.verify(tipos).buscarTipoPorId(50L);
+        pasos.verifyNoMoreInteractions();
+        assertEquals("ESCALA NUEVA", tipo.getValue().getNombre());
+        assertEquals(List.of(1, 2), item.getAllValues().stream().map(Item_respuesta::getOrden_visualizacion).toList());
+        assertEquals(List.of("SÍ", "NO"), item.getAllValues().stream().map(Item_respuesta::getDescripcion).toList());
+        assertEquals(50L, resultado.id());
+        assertEquals(List.of(90L, 91L), resultado.opciones().stream().map(dto.ItemRespuestaDTO::id).toList());
+    }
+
+    @Test
+    void desempataBusquedaPorIdCuandoCoincideElNombreNormalizado() {
+        var tipos = mock(TipoRespuestaDAO.class);
+        var items = mock(ItemRespuestaDAO.class);
+        when(tipos.listar()).thenReturn(List.of(
+                new Tipo_respuesta(8L, "SÍ", "OCHO", List.of()),
+                new Tipo_respuesta(2L, "Si", "DOS", List.of()),
+                new Tipo_respuesta(4L, "NO", "CUATRO", List.of())));
+        var resultado = new GestorOpcionesRespuesta(tipos, items).buscar(" si ");
+        assertEquals(List.of(2L, 8L), resultado.stream().map(dto.OpcionRespuestaListadoDTO::id).toList());
+        assertEquals("DOS", resultado.getFirst().descripcion());
+        verify(tipos).listar();
+        verifyNoInteractions(items);
+    }
+
+    @Test
+    void interrumpeElAltaSiFallaLaPrimeraAlternativa() {
+        var tipos = mock(TipoRespuestaDAO.class);
+        var items = mock(ItemRespuestaDAO.class);
+        var servicio = new GestorOpcionesRespuesta(tipos, items);
+        when(tipos.guardarTipoRespuesta(any(Tipo_respuesta.class))).thenReturn(50L);
+        var fallo = new IllegalStateException("Fallo de persistencia simulado");
+        doThrow(fallo).when(items).guardarItemRespuesta(eq(50L), any(Item_respuesta.class));
+        assertSame(fallo, assertThrows(IllegalStateException.class, () -> servicio.darDeAlta(
+                datos(alternativa(1, "A"), alternativa(2, "B")))));
+        verify(items, times(1)).guardarItemRespuesta(eq(50L), any(Item_respuesta.class));
+        verify(tipos, never()).buscarTipoPorId(anyLong());
+    }
 }

@@ -96,4 +96,53 @@ class GestorCompetenciaTest {
         assertEquals(List.of(12556L), gestor.buscar("556").stream().map(c -> c.codigo()).toList());
         assertEquals("Programación Java", gestor.buscar("programacion").getFirst().nombre());
     }
+
+    @Test
+    void aceptaLosLimitesDeCodigoYNombre() {
+        String nombre = "A".repeat(150);
+        for (long codigo : List.of(1L, 9007199254740991L)) {
+            var resultado = gestor.darDeAlta(new AltaCompetenciaDTO(codigo, " " + nombre + " ", " D "));
+            assertEquals(codigo, resultado.codigo());
+            assertEquals(nombre, resultado.nombre());
+            assertEquals("D", resultado.descripcion());
+        }
+        verify(dao, times(2)).guardarCompetencia(any(Competencia.class));
+    }
+
+    @Test
+    void rechazaSoloCodigoDuplicadoAunqueElNombreSeaNuevo() {
+        when(dao.existeCodigoCompetencia(8L)).thenReturn(true);
+        var error = assertThrows(IllegalStateException.class,
+                () -> gestor.darDeAlta(new AltaCompetenciaDTO(8L, "NUEVA", "D")));
+        assertEquals("El código ya existe.", error.getMessage());
+        verify(dao).existeNombreCompetencia("NUEVA");
+        verify(dao, never()).guardarCompetencia(any());
+    }
+
+    @Test
+    void rechazaSoloNombreDuplicadoAunqueElCodigoSeaNuevo() {
+        when(dao.existeNombreCompetencia("JAVA")).thenReturn(true);
+        var error = assertThrows(IllegalStateException.class,
+                () -> gestor.darDeAlta(new AltaCompetenciaDTO(8L, " java ", "D")));
+        assertEquals("El nombre de la competencia ya existe.", error.getMessage());
+        verify(dao).existeCodigoCompetencia(8L);
+        verify(dao, never()).guardarCompetencia(any());
+    }
+
+    @Test
+    void devuelveListaVaciaCuandoNoHayCompetencias() {
+        when(dao.listarActivas()).thenReturn(List.of());
+        assertTrue(gestor.buscar(null).isEmpty());
+        assertTrue(gestor.buscar("java").isEmpty());
+        verify(dao, times(2)).listarActivas();
+    }
+
+    @Test
+    void noInformaAltaExitosaSiFallaLaPersistencia() {
+        var fallo = new IllegalStateException("Fallo de persistencia simulado");
+        doThrow(fallo).when(dao).guardarCompetencia(any(Competencia.class));
+        assertSame(fallo, assertThrows(IllegalStateException.class,
+                () -> gestor.darDeAlta(new AltaCompetenciaDTO(8L, "JAVA", "D"))));
+        verify(dao).guardarCompetencia(any(Competencia.class));
+    }
 }

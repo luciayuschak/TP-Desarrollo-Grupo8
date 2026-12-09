@@ -121,4 +121,58 @@ class GestorFactorTest {
         verify(factores, never()).guardar(any());
     }
 
+    @Test
+    void aceptaCodigoMaximoNombreDe150YOrdenPositivo() {
+        String nombre = "A".repeat(150);
+        var resultado = gestor.darDeAlta(new AltaFactorDTO(9007199254740991L,
+                nombre, "D", 1L, Integer.MAX_VALUE));
+        assertEquals(9007199254740991L, resultado.codigo());
+        assertEquals(nombre, resultado.nombre());
+        assertEquals("D", resultado.descripcion());
+        assertEquals("Programación Java", resultado.competencia());
+        assertEquals(Integer.MAX_VALUE, resultado.nroOrden());
+        verify(factores).guardar(any(Factor.class));
+    }
+
+    @Test
+    void rechazaNombreDuplicadoAunqueCodigoYOrdenEstenLibres() {
+        when(factores.existeNombre("SINTAXIS")).thenReturn(true);
+        var error = assertThrows(IllegalStateException.class, () -> gestor.darDeAlta(
+                new AltaFactorDTO(17L, " sintaxis ", "D", 1L, 2)));
+        assertEquals("El nombre del factor ya existe.", error.getMessage());
+        verify(factores).existeCodigo(17L);
+        verify(factores).existeOrden(1L, 2);
+        verify(factores, never()).guardar(any());
+    }
+
+    @Test
+    void rechazaDatosInvalidosEnSolicitudNoNula() {
+        var error = assertThrows(IllegalArgumentException.class, () -> gestor.darDeAlta(
+                new AltaFactorDTO(9007199254740992L, " ", " ", 1L, -1)));
+        for (String mensaje : List.of("entero positivo", "nombre", "descripción", "orden"))
+            assertTrue(error.getMessage().contains(mensaje));
+        verifyNoInteractions(factores);
+    }
+
+    @Test
+    void desempataPorCodigoCuandoLosNombresNormalizadosCoinciden() {
+        when(factores.listarActivos()).thenReturn(List.of(
+                new Factor(8L, "Ánalisis", "D8", java, 3),
+                new Factor(3L, "analisis", "D3", java, 1),
+                new Factor(5L, "Análisis", "D5", equipo, 2)));
+        var resultado = gestor.buscar("", "ANALISIS");
+        assertEquals(List.of(3L, 5L, 8L), resultado.stream().map(f -> f.codigo()).toList());
+        assertEquals("D3", resultado.getFirst().descripcion());
+        assertEquals(1L, resultado.getFirst().idCompetencia());
+        assertEquals(1, resultado.getFirst().nroOrden());
+    }
+
+    @Test
+    void propagaFalloDelDaoSinDevolverUnFactorCreado() {
+        var fallo = new IllegalStateException("Fallo de persistencia simulado");
+        doThrow(fallo).when(factores).guardar(any(Factor.class));
+        assertSame(fallo, assertThrows(IllegalStateException.class, () -> gestor.darDeAlta(
+                new AltaFactorDTO(17L, "SINTAXIS", "D", 1L, 2))));
+        verify(factores).guardar(any(Factor.class));
+    }
 }
