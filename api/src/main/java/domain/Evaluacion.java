@@ -45,9 +45,7 @@ public class Evaluacion {
                     .toList();
             if (propios.size() != 1) return null;
             var cuestionario = propios.getFirst();
-            if (cuestionario.getEstado_cuestionario() != Enum_estado_cuestionario.COMPLETO
-                    && cuestionario.getEstado_cuestionario() != Enum_estado_cuestionario.INCOMPLETO
-                    && cuestionario.getEstado_cuestionario() != Enum_estado_cuestionario.SIN_CONTESTAR) return null;
+            if (!cuestionario.estaFinalizado()) return null;
             LocalDateTime fin = cuestionario.getFecha_fin();
             if (fin == null) return null;
             if (ultima == null || fin.isAfter(ultima)) ultima = fin;

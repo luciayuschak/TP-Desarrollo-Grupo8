@@ -5,7 +5,7 @@ import java.time.temporal.ChronoUnit;
 
 abstract class EstadoCuestionarioAbierto extends EstadoCuestionario {
     abstract LocalDateTime fechaLimite(Cuestionario q);
-    abstract Enum_estado_cuestionario estadoAlVencer();
+    abstract EstadoCuestionario estadoAlVencer();
 
     @Override
     boolean admiteAccesos() { return true; }
@@ -13,7 +13,7 @@ abstract class EstadoCuestionarioAbierto extends EstadoCuestionario {
     @Override
     boolean verificarVencimiento(Cuestionario q, LocalDateTime ahora) {
         if (!ahora.isAfter(fechaLimite(q))) return false;
-        cerrar(q, estadoAlVencer(), ahora);
+        q.marcarCierre(estadoAlVencer(), ahora);
         return true;
     }
 
@@ -26,7 +26,7 @@ abstract class EstadoCuestionarioAbierto extends EstadoCuestionario {
     void registrarAcceso(Cuestionario q, LocalDateTime fecha) {
         if (verificarVencimiento(q, fecha)) return;
         if (q.getCantidad_accesos() >= q.getCantidad_accesos_max()) {
-            cerrar(q, Enum_estado_cuestionario.INCOMPLETO, fecha);
+            q.marcarCierre(new EstadoIncompleto(), fecha);
             return;
         }
         q.anotarAcceso(fecha);
