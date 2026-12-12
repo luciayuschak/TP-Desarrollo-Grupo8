@@ -6,7 +6,6 @@ import dao.PreguntaPorCuestionarioDAO;
 import dao.ResultadoCompetenciaDAO;
 import domain.Bloque_cuestionario;
 import domain.Cuestionario;
-import domain.Enum_estado_cuestionario;
 import domain.Resultado_por_competencia;
 import dto.BloqueCuestionarioDTO;
 import dto.EntregaBloqueDTO;
@@ -119,7 +118,7 @@ public class GestorCuestionario {
         if (bloques.stream().allMatch(Bloque_cuestionario::isCompleto)) {
             List<Resultado_por_competencia> resultados = CalculadorResultados.calcular(q, bloques);
             resultadoDAO.guardarResultados(resultados);
-            q.cerrar(Enum_estado_cuestionario.COMPLETO, ahora);
+            q.completar(ahora);
             cuestionarios.actualizar(q);
         }
         return representar(q);
@@ -156,12 +155,7 @@ public class GestorCuestionario {
     public EstadoCuestionarioDTO representar(Cuestionario q) {
         String estado = q.getEstado_cuestionario().name();
         var puesto = q.getEvaluacion().getPuesto();
-        String mensaje = switch (q.getEstado_cuestionario()) {
-            case COMPLETO -> "El cuestionario fue completado con éxito.";
-            case INCOMPLETO -> "El cuestionario quedó incompleto por tiempo o por superar los accesos permitidos.";
-            case SIN_CONTESTAR -> "Venció el plazo para iniciar el cuestionario.";
-            default -> "";
-        };
+        String mensaje = EstadoCuestionarioDTO.mensajePara(q.getEstado_cuestionario());
         Long restantes = q.tiempoRestante(LocalDateTime.now(reloj));
         BloqueCuestionarioDTO bloque = null;
         if (q.puedeResponder()) {

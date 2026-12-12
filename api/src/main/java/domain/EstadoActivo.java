@@ -17,17 +17,11 @@ public final class EstadoActivo extends EstadoCuestionarioAbierto {
     }
 
     @Override
-    Enum_estado_cuestionario estadoAlVencer() { return Enum_estado_cuestionario.SIN_CONTESTAR; }
+    EstadoCuestionario estadoAlVencer() { return new EstadoSinContestar(); }
 
     @Override
     void iniciar(Cuestionario q, LocalDateTime fecha) {
-        if (!verificarVencimiento(q, fecha)) q.marcarInicio(fecha);
+        if (!verificarVencimiento(q, fecha)) q.marcarInicio(new EstadoEnProceso(), fecha);
     }
 
-    @Override
-    void cerrar(Cuestionario q, Enum_estado_cuestionario destino, LocalDateTime fecha) {
-        if (destino == Enum_estado_cuestionario.SIN_CONTESTAR || destino == Enum_estado_cuestionario.INCOMPLETO)
-            q.marcarCierre(EstadoCuestionario.desde(destino), fecha);
-        else super.cerrar(q, destino, fecha);
-    }
 }

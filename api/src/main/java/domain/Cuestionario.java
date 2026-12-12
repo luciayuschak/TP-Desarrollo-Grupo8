@@ -41,7 +41,7 @@ public class Cuestionario {
     public Cuestionario(Long id, Enum_estado_cuestionario estado, LocalDateTime fechaInicio,
                         LocalDateTime fechaFin, LocalDateTime ultimoIngreso, int cantidadAccesos) {
         this.id = id;
-        this.estado = estado == null ? null : EstadoCuestionario.desde(estado);
+        this.estado = estado == null ? null : EstadoCuestionarioPersistencia.desde(estado);
         this.fecha_inicio = fechaInicio;
         this.fecha_fin = fechaFin;
         this.fecha_ultimo_ingreso = ultimoIngreso;
@@ -84,6 +84,8 @@ public class Cuestionario {
     public boolean admiteAccesos() { return estadoActual().admiteAccesos(); }
     public boolean puedeIniciar() { return estadoActual().puedeIniciar(); }
     public boolean puedeResponder() { return estadoActual().puedeResponder(); }
+    public boolean estaFinalizado() { return estado != null && estado.estaFinalizado(); }
+    public boolean estaCompleto() { return estado != null && estado.estaCompleto(); }
 
     public boolean verificarVencimiento(LocalDateTime fecha) {
         return estadoActual().verificarVencimiento(this, fecha);
@@ -101,12 +103,8 @@ public class Cuestionario {
         estadoActual().iniciar(this, fecha);
     }
 
-    public void cerrar(Enum_estado_cuestionario destino, LocalDateTime fecha) {
-        if (destino != Enum_estado_cuestionario.INCOMPLETO &&
-                destino != Enum_estado_cuestionario.SIN_CONTESTAR &&
-                destino != Enum_estado_cuestionario.COMPLETO)
-            throw new IllegalArgumentException("Estado de cierre inválido.");
-        estadoActual().cerrar(this, destino, fecha);
+    public void completar(LocalDateTime fecha) {
+        estadoActual().completar(this, fecha);
     }
 
     void anotarAcceso(LocalDateTime fecha) {
@@ -114,9 +112,9 @@ public class Cuestionario {
         fecha_ultimo_ingreso = fecha;
     }
 
-    void marcarInicio(LocalDateTime fecha) {
+    void marcarInicio(EstadoEnProceso destino, LocalDateTime fecha) {
         fecha_inicio = fecha;
-        estado = new EstadoEnProceso();
+        estado = destino;
     }
 
     void marcarCierre(EstadoCuestionario destino, LocalDateTime fecha) {

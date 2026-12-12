@@ -9,7 +9,6 @@ import dao.ResultadoCompetenciaDAO;
 import domain.Caracteristica_puesto;
 import domain.Cuestionario;
 import domain.Evaluacion;
-import domain.Enum_estado_cuestionario;
 import domain.Resultado_por_competencia;
 import dto.BusquedaPuestoDTO;
 import dto.EvaluacionMeritoDTO;
@@ -121,7 +120,7 @@ public class GestorOrdenMerito {
         var completos = evaluacionesConCandidatos.stream()
                 .flatMap(e -> e.getCandidatos().stream())
                 .flatMap(c -> c.getCuestionarios().stream())
-                .filter(q -> q.getEstado_cuestionario() == Enum_estado_cuestionario.COMPLETO)
+                .filter(Cuestionario::estaCompleto)
                 .map(Cuestionario::getId).distinct().toList();
 
 

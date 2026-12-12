@@ -17,12 +17,10 @@ public final class EstadoEnProceso extends EstadoCuestionarioAbierto {
     }
 
     @Override
-    Enum_estado_cuestionario estadoAlVencer() { return Enum_estado_cuestionario.INCOMPLETO; }
+    EstadoCuestionario estadoAlVencer() { return new EstadoIncompleto(); }
 
     @Override
-    void cerrar(Cuestionario q, Enum_estado_cuestionario destino, LocalDateTime fecha) {
-        if (destino == Enum_estado_cuestionario.COMPLETO || destino == Enum_estado_cuestionario.INCOMPLETO)
-            q.marcarCierre(EstadoCuestionario.desde(destino), fecha);
-        else super.cerrar(q, destino, fecha);
+    void completar(Cuestionario q, LocalDateTime fecha) {
+        q.marcarCierre(new EstadoCompleto(), fecha);
     }
 }

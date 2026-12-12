@@ -1,6 +1,5 @@
 package gestores;
 
-import domain.Enum_estado_cuestionario;
 import domain.Evaluacion;
 import domain.Resultado_por_competencia;
 import dto.DetalleMeritoDTO;
@@ -28,7 +27,7 @@ public final class CalculadorOrdenMerito {
                 String grupo = estado;
                 Double puntaje = null;
                 Double puntajeMaximo = null;
-                if (cuestionario != null && cuestionario.getEstado_cuestionario() == Enum_estado_cuestionario.COMPLETO) {
+                if (cuestionario != null && cuestionario.estaCompleto()) {
                     Map<Long, Double> obtenidos = new HashMap<>();
                     for (var r : resultados.getOrDefault(cuestionario.getId(), List.of())) {
                         obtenidos.put(r.getCompetencia().getId_competencia(), r.getPuntaje_obtenido());
