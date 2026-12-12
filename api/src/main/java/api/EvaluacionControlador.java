@@ -73,9 +73,10 @@ public class EvaluacionControlador {
 
 
 
-    @PostMapping(value = "/exportar", produces = "application/vnd.ms-excel")
-    public ResponseEntity<byte[]> exportar(@RequestBody ResultadoEvaluacionDTO resultado) {
-        var documento = gestorDocumento.generarPlanilla(resultado);
+    @PostMapping("/exportar")
+    public ResponseEntity<byte[]> exportar(@RequestBody ResultadoEvaluacionDTO resultado,
+            @RequestParam(defaultValue = "xls") String formato) {
+        var documento = gestorDocumento.generarPlanilla(resultado, formato);
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + documento.nombre() + "\"")
                 .contentType(MediaType.parseMediaType(documento.tipoContenido()))

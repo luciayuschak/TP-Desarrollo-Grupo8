@@ -9,7 +9,10 @@ import org.apache.poi.hssf.usermodel.HSSFWorkbook;
 import org.springframework.stereotype.Component;
 
 @Component("planillaExcel")
-public final class Planilla_de_calculo implements Documento_generable<DatosPlanilla, byte[]> {
+public final class Planilla_de_calculo implements EstrategiaPlanilla {
+    @Override
+    public String formato() { return "xls"; }
+
     @Override
     public Documento<byte[]> generar(DatosPlanilla datos) {
         if (datos.filas().size() > 65_535)

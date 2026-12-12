@@ -8,7 +8,10 @@ import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
 
 @Component("planillaCsv")
-public final class Planilla_archivo_csv implements Documento_generable<DatosPlanilla, byte[]> {
+public final class Planilla_archivo_csv implements EstrategiaPlanilla {
+    @Override
+    public String formato() { return "csv"; }
+
     @Override
     public Documento<byte[]> generar(DatosPlanilla datos) {
         var csv = new StringBuilder();
@@ -25,6 +28,10 @@ public final class Planilla_archivo_csv implements Documento_generable<DatosPlan
     }
 
     private static String campo(String texto) {
+        String contenido = texto.stripLeading();
+        if ((!contenido.isEmpty() && "=+-@".indexOf(contenido.charAt(0)) >= 0)
+                || texto.startsWith("\t") || texto.startsWith("\r") || texto.startsWith("\n"))
+            texto = "'" + texto;
         if (texto.contains(";") || texto.contains("\"") || texto.contains("\n") || texto.contains("\r"))
             return "\"" + texto.replace("\"", "\"\"") + "\"";
         return texto;
