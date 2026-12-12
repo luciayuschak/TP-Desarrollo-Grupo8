@@ -34,7 +34,7 @@ public class CaracteristicaPuestoDAOPostgres implements CaracteristicaPuestoDAO 
                 WHERE cp.codigo_puesto = :puesto
                 ORDER BY co.nombre
                 """, new MapSqlParameterSource("puesto", codigoPuesto), (rs, fila) -> {
-            Competencia competencia = new Competencia(rs.getLong("id_competencia"), rs.getString("nombre")) {};
+            Competencia competencia = new Competencia(rs.getLong("id_competencia"), rs.getString("nombre"));
             return new Caracteristica_puesto(competencia, rs.getDouble("ponderacion_competencia"));
         });
     }

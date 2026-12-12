@@ -51,7 +51,7 @@ public class PreguntaDAOPostgres implements PreguntaDAO {
              
              
             Competencia competenciaDominio = new Competencia(
-                    rs.getLong("id_competencia"), rs.getString("competencia")) {};
+                    rs.getLong("id_competencia"), rs.getString("competencia"));
             var factorDominio = new Factor(rs.getLong("id_factor"),
                     rs.getString("factor"), competenciaDominio);
             return new Pregunta(rs.getLong("id_pregunta"), rs.getString("nombre_pregunta"), rs.getString("pregunta"), factorDominio);
@@ -108,7 +108,7 @@ public class PreguntaDAOPostgres implements PreguntaDAO {
                   )
                 ORDER BY co.nombre, f.nombre, p.id_pregunta, i.orden, i.id_item_respuesta
                 """, new MapSqlParameterSource("puesto", codigoPuesto), rs -> {
-            Competencia comp = new Competencia(rs.getLong("id_competencia"), rs.getString("competencia")) {};
+            Competencia comp = new Competencia(rs.getLong("id_competencia"), rs.getString("competencia"));
             Factor factor = new Factor(rs.getLong("id_factor"), rs.getString("factor"), comp);
             long id = rs.getLong("id_pregunta");
             Pregunta pregunta = preguntas.get(id);

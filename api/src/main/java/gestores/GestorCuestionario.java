@@ -13,23 +13,10 @@ import dto.EstadoCuestionarioDTO;
 import dto.IngresoCuestionarioDTO;
 import dto.OpcionCuestionarioDTO;
 import dto.PreguntaCuestionarioDTO;
-import java.security.MessageDigest;
-import dto.RespuestaCuestionarioDTO;
-import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.LocalDateTime;
-import java.util.Base64;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
-import javax.crypto.SecretKeyFactory;
-import javax.crypto.spec.PBEKeySpec;
-import java.util.Map;
-import java.util.Set;
 import seguridad.ServicioClavesCuestionario;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -182,27 +169,4 @@ public class GestorCuestionario {
                 q.getTiempo_max_segundos(), q.getFecha_ultimo_ingreso());
     }
 
-
-    static boolean verificarClave(String clave, String almacenada) {
-        if (clave == null || almacenada == null) return false;
-        try {
-            String[] partes = almacenada.split(":", -1);
-            if (partes.length != 4 || !"PBKDF2WithHmacSHA256".equals(partes[0])) return false;
-            int iteraciones = Integer.parseInt(partes[1]);
-            if (iteraciones < 100_000 || iteraciones > 1_000_000) return false;
-            byte[] sal = Base64.getDecoder().decode(partes[2]);
-            byte[] hash = Base64.getDecoder().decode(partes[3]);
-            if (sal.length < 16 || hash.length != 32) return false;
-            PBEKeySpec especificacion = new PBEKeySpec(clave.toCharArray(), sal, iteraciones, 256);
-            try {
-                byte[] calculado = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
-                        .generateSecret(especificacion).getEncoded();
-                return MessageDigest.isEqual(hash, calculado);
-            } finally {
-                especificacion.clearPassword();
-            }
-        } catch (Exception e) {
-            return false;
-        }
-    }
 }
