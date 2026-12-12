@@ -47,7 +47,7 @@ public class PreguntaPorCuestionarioDAOPostgres implements PreguntaPorCuestionar
                 ORDER BY b.numero_de_bloque, pq.orden_en_bloque
                 """, new MapSqlParameterSource("bloques", List.copyOf(porId.keySet())), (rs, fila) -> {
             Competencia competencia = new Competencia(rs.getLong("id_competencia_snapshot"),
-                    rs.getString("competencia")) {};
+                    rs.getString("competencia"));
             Factor factor = new Factor(rs.getLong("id_factor_snapshot"), rs.getString("factor"), competencia);
             Pregunta pregunta = new Pregunta(rs.getLong("id_pregunta"), rs.getString("nombre_pregunta"),
                     rs.getString("pregunta_texto"), factor);

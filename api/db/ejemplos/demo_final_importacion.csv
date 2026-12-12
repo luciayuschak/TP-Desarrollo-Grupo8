@@ -1,0 +1,3 @@
+Nro candidato;Apellido;Nombre;Nro documento;Tipo documento;Fecha de nacimiento;Género;Nacionalidad;Email;Escolaridad;Eliminado
+910011;DEMO KLEIN;KARLA;99000011;DNI;1998-02-12;M;ARGENTINA;demo11@example.test;UNIVERSITARIA;False
+910012;DEMO LUNA;LUCAS;99000012;DNI;1997-06-04;H;ARGENTINA;demo12@example.test;TERCIARIA;False

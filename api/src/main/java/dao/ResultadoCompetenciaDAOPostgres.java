@@ -48,7 +48,7 @@ public class ResultadoCompetenciaDAOPostgres implements ResultadoCompetenciaDAO 
                 ORDER BY rc.id_cuestionario, rc.id_competencia
                 """, parametros, (rs, fila) -> {
             var cuestionario = new Cuestionario(rs.getLong("id_cuestionario"));
-            Competencia competencia = new Competencia(rs.getLong("id_competencia"), null) {};
+            Competencia competencia = new Competencia(rs.getLong("id_competencia"), null);
             return new Resultado_por_competencia(cuestionario, competencia,
                     rs.getObject("puntaje_obtenido") == null ? null : rs.getDouble("puntaje_obtenido"));
         });
