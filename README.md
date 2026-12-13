@@ -1,96 +1,223 @@
 # Instrucciones de instalación y ejecución
 
-## Requisitos previos
+Trabajo práctico de Desarrollo de Software 2026 — Grupo 8.
+Sistema de gestión de evaluaciones de perfiles.
 
-Para ejecutar el sistema, es necesario contar con las siguientes herramientas instaladas:
+El proyecto se encuentra dividido en dos carpetas principales: `api` (backend Java con Spring Boot) y `frontend` (Next.js). La persistencia se realiza mediante DAO y PostgreSQL.
+
+## 1. Ejecución con Docker
+
+Para ejecutar el sistema mediante Docker, instalar Docker Desktop (Windows o macOS) o Docker Engine con Docker Compose v2 (Linux). Iniciar Docker antes de ejecutar los comandos. No es necesario instalar Java, Maven, Node.js ni PostgreSQL por separado.
+
+Desde una terminal en la carpeta raíz del repositorio, donde se encuentra `compose.yaml`, ejecutar:
+
+```bash
+docker compose config --quiet
+docker compose up -d --build --wait
+```
+
+La primera ejecución requiere conexión a Internet para descargar las imágenes y dependencias. Los puertos locales 3000 y 8080 deben estar disponibles. Docker inicia PostgreSQL, el backend y el frontend, en ese orden. En la primera instalación de la base ejecuta `api/db/01_creacion_bdd.sql` y `api/db/02_poblar_bdd.sql` automáticamente.
+
+Para verificar los servicios:
+
+```bash
+docker compose ps
+```
+
+Acceder desde el navegador a **http://localhost:3000**. El backend estará disponible en http://localhost:8080. La base de datos de Docker es independiente de una instalación local de PostgreSQL.
+
+Para consultar los registros o detener el sistema:
+
+```bash
+docker compose logs --tail=100 db api frontend
+docker compose down
+```
+
+`docker compose down` conserva los datos. Para volver a iniciar el sistema, repetir `docker compose up -d --build --wait`. Los scripts de creación y población solo se ejecutan automáticamente cuando el volumen de PostgreSQL está vacío. No se aplican migraciones automáticamente sobre un volumen existente.
+
+**Importante:** `docker compose down -v` elimina el volumen de la base de datos de Docker y todos sus datos. Utilizar únicamente si se desea reiniciar una base de demostración descartable o si se cuenta con un respaldo.
+
+## 2. Requisitos previos para la ejecución sin Docker
 
 - Java JDK 25.
 - Apache Maven.
 - PostgreSQL.
-- Node.js y npm.
+- Node.js 22 y npm.
 
-## 1. Preparación del proyecto
+Clonar el repositorio o descomprimir el ZIP y abrir una terminal en la carpeta raíz del proyecto.
 
-Descomprimir el archivo ZIP en una carpeta y abrirla desde un IDE o una terminal. El proyecto se encuentra dividido en dos carpetas principales: `api` (backend) y `frontend`.
+## 3. Configuración de la base de datos
 
-## 2. Configuración de la base de datos
+Iniciar PostgreSQL y crear una base de datos vacía llamada `deso` desde pgAdmin o mediante:
 
-Iniciar el servicio de PostgreSQL y verificar que la base de datos `deso` se encuentre disponible.
+```bash
+createdb -h localhost -p 5432 -U postgres deso
+```
 
-En caso de ejecutar el sistema por primera vez, crear la base de datos y ejecutar los scripts de esquema de `api/db` en el siguiente orden:
+Desde pgAdmin, abrir Query Tool sobre `deso` y ejecutar los archivos ubicados en `api/db`, en el siguiente orden:
 
-1. `cu20_schema.sql`
-2. `cu21_schema.sql`
-3. `cu28_schema.sql`
-4. `cu25_schema.sql`
-5. `cu26_schema.sql`
+1. `01_creacion_bdd.sql`: crea el esquema definitivo, las restricciones y los datos básicos.
+2. `02_poblar_bdd.sql`: incorpora los datos adicionales de demostración.
 
-Para cargar los datos de demostración en una base nueva, ejecutar luego `cu20_seed.sql`, `cu28_seed.sql`, `cu25_seed.sql` y `cu26_seed.sql`, en ese orden. El script `cu26_ajuste_demo_escala.sql` adecua a la escala 0–10 los datos históricos de demostración del CU28; usarlo únicamente sobre datos de demo. `cu26_verificar_demo.sql` permite revisar la estructura de prueba del CU26.
+Alternativamente, desde la raíz del repositorio y con `psql` disponible en la terminal, ejecutar:
 
-El backend usa Spring Data JPA con Hibernate y conserva SQL directo para operaciones específicas de PostgreSQL. Hibernate valida las tablas existentes (`ddl-auto=validate`); no crea, modifica ni elimina el esquema automáticamente. Los scripts SQL siguen siendo necesarios en una instalación nueva.
+```bash
+psql -h localhost -p 5432 -U postgres -d deso -v ON_ERROR_STOP=1 -f api/db/01_creacion_bdd.sql
+psql -h localhost -p 5432 -U postgres -d deso -v ON_ERROR_STOP=1 -f api/db/02_poblar_bdd.sql
+```
 
-**Importante:** si la base de datos ya cuenta con todos los esquemas necesarios, no es necesario volver a ejecutar los scripts SQL.
+**Importante:** utilizar estos dos scripts para una instalación nueva. No ejecutar los scripts anteriores de cada CU después de ellos. Si la base ya contiene el esquema definitivo, no volver a ejecutar el script de creación. El backend no crea ni modifica las tablas automáticamente.
 
-## 3. Ejecución del backend
+## 4. Ejecución del backend
 
-Desde una terminal, ingresar a la carpeta `api`:
+Desde PowerShell, ingresar a la carpeta `api` y configurar los datos de conexión a PostgreSQL:
 
 ```powershell
 cd api
-```
-
-Configurar los datos de conexión a PostgreSQL:
-
-```powershell
 $env:DB_URL = 'jdbc:postgresql://localhost:5432/deso'
 $env:DB_USER = 'postgres'
 $env:DB_PASSWORD = 'TU_CONTRASEÑA'
-```
-
-Iniciar el servidor backend mediante el siguiente comando:
-
-```powershell
 mvn spring-boot:run
 ```
 
+Reemplazar `TU_CONTRASEÑA` por la contraseña de la instalación local. En Linux o macOS utilizar `export DB_URL=...`, `export DB_USER=...` y `export DB_PASSWORD=...` antes de iniciar Maven.
+
 El servidor estará disponible en http://localhost:8080.
 
-## 4. Ejecución del frontend
+## 5. Ejecución del frontend
 
-Una vez iniciado el backend, abrir una segunda terminal desde la carpeta raíz del proyecto y ejecutar:
+Una vez iniciado el backend, abrir una segunda terminal desde la raíz del proyecto y ejecutar:
 
-```powershell
+```bash
 cd frontend
-npm install
+npm ci
 npm run dev
 ```
 
-## 5. Acceso al sistema
+## 6. Acceso al sistema
 
-Cuando ambos servidores estén funcionando, acceder desde el navegador a:
+Acceder desde el navegador a **http://localhost:3000**. Utilizar `localhost` para respetar la configuración de CORS.
 
-**http://localhost:3000**
+Consultor de demostración:
 
-Desde allí se podrá acceder al menú principal y utilizar las distintas funcionalidades implementadas.
+- Usuario: `CONSULTOR`.
+- Contraseña: `Demo2026!`.
 
-## 6. Pruebas
+Candidato de demostración para completar un cuestionario (CU26): tipo DNI, documento `40260026`, clave `PRUEBA12`. Con el segundo script también se puede utilizar el DNI `99000005` con la misma clave. Los accesos están sujetos al vencimiento, la cantidad máxima de ingresos y el estado del cuestionario. Si ya no se encuentran disponibles, generar una nueva evaluación y utilizar las claves de la planilla Excel.
 
-Desde `api`, ejecutar las pruebas unitarias:
+Para probar la importación (CU06), utilizar `api/db/ejemplos/demo_final_importacion.csv` o preparar un CSV UTF-8 separado por punto y coma con los encabezados indicados en la pantalla. El número de candidato identifica registros existentes, que pueden ser actualizados o dados de baja lógicamente. Utilizar números y documentos libres para realizar altas de prueba.
 
-```powershell
-mvn clean test
+Las credenciales y datos suministrados son exclusivamente de demostración local. Para un directorio LDAP real, configurar `LDAP_DEMO=false`, `LDAP_URL` (ldaps://), `LDAP_BASE_CONSULTORES` y `LDAP_ATRIBUTO_USUARIO`. No incluir credenciales reales en el repositorio.
+
+## 7. Pruebas unitarias y cobertura
+
+Desde `api`, ejecutar:
+
+```bash
+mvn clean verify
 ```
 
-Para ejecutar también las pruebas de integración con PostgreSQL, crear una base de pruebas independiente (por ejemplo, `deso_test`) con los cinco scripts de esquema indicados arriba, sin datos de demostración, y configurar:
+El comando compila el backend, ejecuta las pruebas unitarias y genera el informe JaCoCo en `api/target/site/jacoco/index.html` (desde la raíz del proyecto). Se comprueba un mínimo del 80 % de cobertura de líneas en cada uno de los gestores `GestorCompetencia`, `GestorFactor` y `GestorOpcionesRespuesta`.
 
-```powershell
-$env:DB_URL = 'jdbc:postgresql://localhost:5432/deso_test'
-$env:DB_USER = 'postgres'
-$env:DB_PASSWORD = 'TU_CONTRASEÑA'
-$env:DAO_INTEGRACION = 'true'
-mvn clean test
-Remove-Item Env:DAO_INTEGRACION
+Para ejecutar las pruebas de validación del frontend, desde `frontend`:
+
+```bash
+node --test tests/*.test.mjs
 ```
 
-Las pruebas de integración comprueban los flujos existentes, el uso conjunto de Hibernate y JDBC, la validación de preguntas y la reversión de una transacción. Utilizar una base de pruebas, no una base con datos reales.
+También se pueden ejecutar las pruebas del backend sin instalar Maven, desde la raíz del proyecto:
 
+```bash
+docker compose -f compose.test.yaml run --rm --build pruebas
+```
+
+El resultado y el informe de JaCoCo se guardan en `reportes-docker/`. Este comando ejecuta las pruebas unitarias; no requiere una base de datos ni ejecuta pruebas de integración eliminadas del proyecto. El build normal de Docker también ejecuta `mvn clean verify` y las pruebas JavaScript.
+
+## 8. Endpoints de ejemplo
+
+La URL base de la API es `http://localhost:8080`. Los endpoints de gestión requieren una sesión de consultor. Las operaciones de respuesta a cuestionarios utilizan la sesión del candidato. En Postman o en otro cliente HTTP, conservar la cookie `JSESSIONID` obtenida al autenticar. Para las solicitudes JSON, enviar `Content-Type: application/json`.
+
+| Caso de uso | Método | Endpoint de ejemplo |
+|---|---|---|
+| CU01 - Autenticar usuario | POST | `/api/autenticacion/consultor` |
+| CU06 - Importar candidatos | POST | `/api/candidatos/importar/preparar`, luego `/api/candidatos/importar` |
+| CU09 - Dar de alta puesto | POST | `/api/puestos` |
+| CU13 - Dar de alta competencia | POST | `/api/competencias` |
+| CU17 - Dar de alta factor | POST | `/api/factores` |
+| CU20 - Gestionar preguntas | GET | `/api/preguntas?nombrePregunta=J1` |
+| CU21 - Dar de alta pregunta | POST | `/api/preguntas/alta` |
+| CU22 - Modificar pregunta | PUT | `/api/preguntas/{id}` |
+| CU23 - Dar de baja pregunta | DELETE | `/api/preguntas/{id}` |
+| CU24 - Gestionar opciones de respuesta | GET | `/api/opciones-respuesta?nombre=SI_NO` |
+| CU29 - Dar de alta opción de respuesta | POST | `/api/opciones-respuesta` |
+| CU25 - Evaluar candidatos | POST | `/api/evaluar-candidatos/preparar`, `/api/evaluar-candidatos/finalizar`, `/api/evaluar-candidatos/exportar` |
+| CU26 - Completar cuestionario | POST | `/api/cuestionario/autenticar`, `/api/cuestionario/iniciar`, `/api/cuestionario/responder` |
+| CU28 - Emitir orden de mérito | POST | `/api/orden-merito/emitir` |
+
+### Ejemplos de solicitudes
+
+**CU01:** POST `/api/autenticacion/consultor`
+
+```json
+{"usuario":"CONSULTOR","contrasena":"Demo2026!"}
+```
+
+Consultar la sesión con GET `/api/autenticacion/sesion`.
+
+**CU06:** POST `/api/candidatos/importar/preparar` sin cuerpo. Recuperar el valor `operacion` y enviarlo junto al archivo CSV mediante POST `/api/candidatos/importar` con `multipart/form-data`, campos `operacion` y `archivo`.
+
+**CU09:** consultar GET `/api/puestos/opciones` para obtener empresas y competencias disponibles. Ejemplo de cuerpo para POST `/api/puestos`:
+
+```json
+{"codigo":9201,"nombre":"Puesto de prueba","descripcion":"Ejemplo","idEmpresa":10,"caracteristicas":[{"idCompetencia":1,"ponderacion":6}]}
+```
+
+**CU13:** POST `/api/competencias`
+
+```json
+{"codigo":92001,"nombre":"Competencia de prueba","descripcion":"Ejemplo"}
+```
+
+**CU17:** consultar GET `/api/factores/competencias` y GET `/api/factores/ordenes?idCompetencia=92001`. Ejemplo para POST `/api/factores` después de crear la competencia anterior:
+
+```json
+{"codigo":92002,"nombre":"Factor de prueba","descripcion":"Ejemplo","idCompetencia":92001,"nroOrden":1}
+```
+
+**CU20, CU21, CU22 y CU23:** obtener los identificadores mediante GET `/api/preguntas/alta/competencias`, GET `/api/preguntas/alta/factores?idCompetencia=1`, GET `/api/preguntas/alta/tipos-respuesta` y GET `/api/preguntas/alta/tipos-respuesta/1/items`. Ejemplo para POST `/api/preguntas/alta`:
+
+```json
+{"idCompetencia":1,"idFactor":1,"nombrePregunta":"Pregunta de prueba","pregunta":"¿Java distingue mayúsculas de minúsculas?","descripcion":"Ejemplo","idTipoRespuesta":1,"ponderaciones":[{"idItemRespuesta":1,"ponderacion":10},{"idItemRespuesta":2,"ponderacion":0}]}
+```
+
+Para modificar, consultar GET `/api/preguntas/{id}` y enviar PUT `/api/preguntas/{id}` con los campos `nombrePregunta`, `pregunta`, `descripcion`, `idTipoRespuesta` y `ponderaciones`. Para dar de baja, enviar DELETE `/api/preguntas/{id}`. Utilizar un identificador de una pregunta de prueba creada para ese fin.
+
+**CU29:** POST `/api/opciones-respuesta`
+
+```json
+{"nombre":"Opción de prueba","descripcion":"Ejemplo","opciones":[{"orden":1,"descripcion":"Sí"},{"orden":2,"descripcion":"No"}]}
+```
+
+**CU25:** consultar GET `/api/evaluar-candidatos/candidatos?nroCandidato=910001` y GET `/api/evaluar-candidatos/puestos/9101`. En una base recién poblada, el siguiente cuerpo permite preparar una evaluación:
+
+```json
+{"codigoPuesto":9101,"candidatos":[{"nroCandidato":910001}]}
+```
+
+Para finalizar, utilizar `codigoPuesto`, el arreglo `candidatos` completo devuelto por `/preparar` (incluidas las claves), `nombre` obligatorio y `descripcion` opcional. Para exportar, enviar la respuesta completa de `/finalizar` a `/exportar`; el formato predeterminado es XLS. También se admite `/exportar?formato=csv`.
+
+**CU26:** cerrar la sesión de consultor y autenticar al candidato mediante POST `/api/cuestionario/autenticar`:
+
+```json
+{"tipoDocumento":"DNI","documento":"40260026","clave":"PRUEBA12"}
+```
+
+Consultar GET `/api/cuestionario/actual` y enviar POST `/api/cuestionario/iniciar` cuando el estado lo permita. Para responder o guardar un borrador, utilizar `numeroBloque` y `respuestas`, con los identificadores reales `idPreguntaCuestionario` e `idItem` devueltos en el bloque. Endpoints: POST `/api/cuestionario/responder` y POST `/api/cuestionario/borrador`.
+
+**CU28:** consultar GET `/api/orden-merito/puestos` y GET `/api/orden-merito/puestos/9101/evaluaciones`. Ejemplo de cuerpo para POST `/api/orden-merito/emitir`:
+
+```json
+{"codigoPuesto":9101,"todas":true,"idsEvaluacion":[],"emitidoPor":"CONSULTOR"}
+```
+
+Los códigos, nombres e identificadores de ejemplo deben ajustarse a los datos disponibles y no repetirse en las altas. Para los ejemplos que utilizan los códigos 9101 o 910001 es necesario haber ejecutado `02_poblar_bdd.sql`.

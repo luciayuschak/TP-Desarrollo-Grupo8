@@ -79,11 +79,14 @@ public class GestorCandidatos {
         if (Boolean.parseBoolean(baja)) return new Registro(n, numero, true, null);
         String apellido = texto(c.get(1), "Apellido", 100, n);
         String nombre = texto(c.get(2), "Nombre", 100, n);
-        String documento = texto(c.get(3).toUpperCase(Locale.ROOT), "Número de documento", 30, n);
-        if (documento.chars().anyMatch(Character::isWhitespace)) throw error(n, "Número de documento inválido.");
+        String documento = texto(c.get(3), "Número de documento", 30, n);
         Enum_tipo_documento tipo;
         try { tipo = Enum_tipo_documento.valueOf(c.get(4).strip().toUpperCase(Locale.ROOT)); }
         catch (IllegalArgumentException e) { throw error(n, "Tipo de documento inválido (DNI, LE, LC o PP)."); }
+        if (!tipo.documentoValido(documento))
+            throw error(n, tipo == Enum_tipo_documento.PP
+                    ? "El pasaporte debe contener únicamente letras y números, sin espacios ni símbolos."
+                    : "El número de documento (" + tipo + ") debe contener únicamente números enteros, sin letras, puntos ni decimales.");
         LocalDate fecha;
         try {
             String f = c.get(5).strip();
@@ -97,7 +100,7 @@ public class GestorCandidatos {
         String email = texto(c.get(8), "Email", 150, n);
         if (!email.matches("[^\\s@]+@[^\\s@]+\\.[^\\s@]+")) throw error(n, "Email inválido.");
         String escolaridad = texto(c.get(9), "Escolaridad", 150, n);
-        var usuario = new Usuario(nombre, apellido, documento, tipo);
+        var usuario = new Usuario(nombre, apellido, documento.toUpperCase(Locale.ROOT), tipo);
         return new Registro(n, numero, false, new Candidato(numero, usuario, fecha, genero.charAt(0),
                 nacionalidad, email, escolaridad, false));
     }

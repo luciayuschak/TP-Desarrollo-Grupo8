@@ -149,18 +149,21 @@ export default function EvaluarCandidatos() {
     setCargando(true);
     try {
       const datos = await enviar('/preparar', { codigoPuesto: Number(codigoPuesto), candidatos: elegidos });
-      setPreparacion(datos); setNombreEvaluacion(`Evaluación de ${datos.puesto.nombre}`.slice(0, 150)); setPaso(3);
+      setPreparacion(datos); setNombreEvaluacion(''); setPaso(3);
     } catch (e) { setError(e.message); }
     finally { setCargando(false); }
   }
 
   async function finalizar() {
-    setError(''); setCargando(true);
+    setError('');
+    const nombre = nombreEvaluacion.trim();
+    if (!nombre) { setError('El nombre de la evaluación es obligatorio.'); return; }
+    setCargando(true);
     try {
       const resultado = await enviar('/finalizar', {
         codigoPuesto: preparacion.puesto.codigo,
         candidatos: preparacion.candidatos,
-        nombre: nombreEvaluacion, descripcion: descripcionEvaluacion
+        nombre, descripcion: descripcionEvaluacion
       });
       setConfirmacion(resultado);
       setPreparacion(null);
@@ -281,7 +284,7 @@ export default function EvaluarCandidatos() {
 
     {paso === 3 && preparacion && <section className="panel">
       <h2>Confirmación de la evaluación</h2>
-      <div className="campos"><label>Nombre de la evaluación<input type="text" maxLength={150} value={nombreEvaluacion} disabled={cargando} onChange={e => setNombreEvaluacion(e.target.value)} /></label></div>
+      <div className="campos"><label>Nombre de la evaluación (obligatorio)<input type="text" required maxLength={150} value={nombreEvaluacion} disabled={cargando} onChange={e => setNombreEvaluacion(e.target.value)} /></label></div>
       <label className="descripcion-evaluacion">Descripción (opcional)<textarea rows={3} maxLength={2000} value={descripcionEvaluacion} disabled={cargando} onChange={e => setDescripcionEvaluacion(e.target.value)} /></label>
       <p>Función: <strong>{preparacion.puesto.nombre}</strong> · Empresa: <strong>{preparacion.puesto.empresa}</strong></p>
       <div className="tabla-scroll"><table>

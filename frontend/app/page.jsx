@@ -69,13 +69,18 @@ export default function Inicio() {
       limpiarAlCerrar.current = false;
       setError('Seleccionar tipo documento'); sonar(sonido); return;
     }
+    if (modo === 'CANDIDATO' && !(tipo === 'PP' ? /^[A-Z0-9]{1,30}$/i : /^[0-9]{1,30}$/).test(documento.trim())) {
+      limpiarAlCerrar.current = false;
+      setError(tipo === 'PP' ? 'El pasaporte debe contener únicamente letras y números.' : 'El número de documento debe contener únicamente números enteros, sin letras, puntos ni decimales.');
+      sonar(sonido); return;
+    }
     setProcesando(true);
     try {
       if (modo === 'CONSULTOR') {
         setSesion(await ingresar('/api/autenticacion/consultor', { usuario, contrasena }));
         limpiar(); setModo(null);
       } else {
-        const datos = await ingresar('/api/cuestionario/autenticar', { tipoDocumento: tipo, documento, clave });
+        const datos = await ingresar('/api/cuestionario/autenticar', { tipoDocumento: tipo, documento: documento.trim(), clave });
         if (['ACTIVO', 'EN_PROCESO'].includes(datos.estado)) {
           limpiar(); router.replace('/completar-cuestionario');
         } else throw new Error(datos.mensaje || 'Los datos ingresados no son válidos o no existe un cuestionario para el Candidato');
@@ -125,7 +130,7 @@ export default function Inicio() {
             <label>Tipo de documento<select ref={primerCampo} value={tipo} disabled={procesando} onChange={e => setTipo(e.target.value)} required>
               <option value="">Seleccionar</option>{['DNI', 'LE', 'LC', 'PP'].map(t => <option key={t} value={t}>{t}</option>)}
             </select></label>
-            <label>Número de documento<input type="text" maxLength={30} autoComplete="off" value={documento} disabled={procesando} onChange={e => setDocumento(e.target.value.toUpperCase())} required /></label>
+            <label>Número de documento<input type="text" inputMode={tipo && tipo !== 'PP' ? 'numeric' : 'text'} maxLength={30} autoComplete="off" value={documento} disabled={procesando} onChange={e => setDocumento(e.target.value)} required /></label>
             <CampoSecreto key="candidato" etiqueta="Clave" maxLength={8} autoComplete="off" value={clave} disabled={procesando} onChange={e => setClave(e.target.value.toUpperCase())} />
           </>}
         </div>

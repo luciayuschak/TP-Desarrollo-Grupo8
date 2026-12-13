@@ -6,6 +6,7 @@ import dao.PreguntaPorCuestionarioDAO;
 import dao.ResultadoCompetenciaDAO;
 import domain.Bloque_cuestionario;
 import domain.Cuestionario;
+import domain.Enum_tipo_documento;
 import domain.Resultado_por_competencia;
 import dto.BloqueCuestionarioDTO;
 import dto.EntregaBloqueDTO;
@@ -56,10 +57,14 @@ public class GestorCuestionario {
                 || ingreso.documento().strip().length() > 30
                 || !ingreso.tipoDocumento().toUpperCase(Locale.ROOT).matches("DNI|LE|LC|PP"))
             throw new SecurityException("Los datos ingresados no son válidos o no existe un cuestionario para el Candidato");
+        Enum_tipo_documento tipo = Enum_tipo_documento.valueOf(ingreso.tipoDocumento().toUpperCase(Locale.ROOT));
+        String documento = ingreso.documento().strip();
+        if (!tipo.documentoValido(documento))
+            throw new SecurityException("Los datos ingresados no son válidos o no existe un cuestionario para el Candidato");
         String clave = ingreso.clave().strip().toUpperCase(Locale.ROOT);
         if (!clave.matches("[A-Z0-9]{8}")) throw new SecurityException("Los datos ingresados no son válidos o no existe un cuestionario para el Candidato");
         Cuestionario q = cuestionarios.buscarPorDocumento(
-                ingreso.tipoDocumento().toUpperCase(Locale.ROOT), ingreso.documento().strip());
+                tipo.name(), documento.toUpperCase(Locale.ROOT));
         if (q == null || !q.admiteAccesos()
                 || !ServicioClavesCuestionario.verificarClave(clave, q.getHash_clave_ingreso()))
             throw new SecurityException("Los datos ingresados no son válidos o no existe un cuestionario para el Candidato");

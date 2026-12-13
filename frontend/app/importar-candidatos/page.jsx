@@ -99,7 +99,13 @@ export default function ImportarCandidatos() {
         <input id="archivo-cu06" type="file" accept=".csv,text/csv" disabled={procesando}
           onChange={e => { setArchivo(e.target.files?.[0] || null); setError(''); }} />
         <p>CSV UTF-8, separado por punto y coma (;), con encabezados en la primera fila. Máximo 5 MB.</p>
-        {error && <p className="error" role="alert">{error}</p>}
+        <details>
+          <summary>Consultar formato del archivo</summary>
+          <p>Encabezados en el orden requerido:</p>
+          <p style={{ overflowWrap: 'anywhere' }}>Nro candidato;Apellido;Nombre;Nro documento;Tipo documento;Fecha de nacimiento;Género;Nacionalidad;Email;Escolaridad;Eliminado</p>
+          <p>DNI, LE y LC: solo dígitos. PP: letras y números. Fecha: aaaa-mm-dd. Género: H/M. Eliminado: True/False.</p>
+        </details>
+        {error && <p className="error" role="alert" style={{ overflowWrap: 'anywhere' }}>{error}</p>}
         {procesando && <div role="status" className="progreso-cu06"><progress aria-label="Importando candidatos" /><span>Importando candidatos…</span></div>}
         <div className="acciones">
           <button className="principal" type="submit" disabled={procesando || !archivo}>Importar</button>

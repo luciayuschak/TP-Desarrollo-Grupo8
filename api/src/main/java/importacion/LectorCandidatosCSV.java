@@ -18,6 +18,9 @@ public class LectorCandidatosCSV {
             "nrodocumento", "tipodocumento", "fechadenacimiento", "genero", "nacionalidad",
             "email", "escolaridad", "eliminado");
 
+    private static final String FORMATO_ENCABEZADO = "Los encabezados deben ser los siguientes, en este orden y separados por punto y coma (;): "
+            + "Nro candidato;Apellido;Nombre;Nro documento;Tipo documento;Fecha de nacimiento;Género;Nacionalidad;Email;Escolaridad;Eliminado";
+
     public List<FilaCandidato> leer(Reader entrada) throws IOException {
         var filas = new ArrayList<FilaCandidato>();
         var campos = new ArrayList<String>();
@@ -49,7 +52,7 @@ public class LectorCandidatosCSV {
                 }
             } else if (c == ';') {
                 campos.add(campo.toString()); campo.setLength(0); cerradas = false;
-                if (campos.size() >= ENCABEZADO.size()) throw error(inicio, "Se esperaban 11 columnas.");
+                if (campos.size() >= ENCABEZADO.size()) throw error(inicio, hayEncabezado ? "Se esperaban 11 columnas." : FORMATO_ENCABEZADO);
             } else if (c == '\r' || c == '\n') {
                 if (c == '\r') {
                     int siguiente = lector.read();
@@ -79,10 +82,10 @@ public class LectorCandidatosCSV {
 
     private boolean registrar(List<FilaCandidato> filas, List<String> campos, int inicio, boolean hayEncabezado) {
         if (campos.size() == 1 && campos.getFirst().isBlank()) return hayEncabezado;
-        if (campos.size() != ENCABEZADO.size()) throw error(inicio, "Se esperaban 11 columnas separadas por punto y coma (;).");
+        if (campos.size() != ENCABEZADO.size()) throw error(inicio, hayEncabezado ? "Se esperaban 11 columnas separadas por punto y coma (;)." : FORMATO_ENCABEZADO);
         if (!hayEncabezado) {
             var nombres = campos.stream().map(LectorCandidatosCSV::normalizar).toList();
-            if (!nombres.equals(ENCABEZADO)) throw error(inicio, "Los encabezados no coinciden con el formato del CU06.");
+            if (!nombres.equals(ENCABEZADO)) throw error(inicio, FORMATO_ENCABEZADO);
         } else {
             if (filas.size() >= MAX_FILAS) throw error(inicio, "El archivo supera los 10000 candidatos permitidos.");
             filas.add(new FilaCandidato(inicio, campos));

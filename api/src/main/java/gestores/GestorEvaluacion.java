@@ -21,6 +21,7 @@ import dto.PuestoEvaluacionDTO;
 import dto.PuestoOpcionDTO;
 import dto.ResultadoEvaluacionDTO;
 import dto.SolicitudEvaluacionDTO;
+import excepciones.CandidatosConCuestionarioPendienteException;
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -128,6 +129,11 @@ public class GestorEvaluacion {
     public ResultadoEvaluacionDTO finalizar(SolicitudEvaluacionDTO solicitud) {
         List<Integer> numeros = numeros(solicitud);
         validarNumeros(numeros);
+        String nombreEvaluacion = solicitud.nombre() == null ? "" : solicitud.nombre().strip();
+        if (nombreEvaluacion.isEmpty()) throw new IllegalArgumentException("El nombre de la evaluación es obligatorio.");
+        if (nombreEvaluacion.length() > 150) throw new IllegalArgumentException("El nombre de la evaluación admite hasta 150 caracteres.");
+        String descripcion = solicitud.descripcion() == null ? "" : solicitud.descripcion().strip();
+        if (descripcion.length() > 2000) throw new IllegalArgumentException("La descripción de la evaluación admite hasta 2000 caracteres.");
         if (solicitud.candidatos().stream().anyMatch(c -> !ServicioClavesCuestionario.tieneFormatoValido(c.claveIngreso())))
             throw new IllegalArgumentException("Las claves deben tener 8 caracteres, con letras y números.");
         Set<String> claves = solicitud.candidatos().stream()
@@ -151,14 +157,6 @@ public class GestorEvaluacion {
                 .filter(p -> idsCompetencias.contains(p.getFactor().getCompetencia().getId_competencia()))
                 .toList(), ALEATORIO);
 
-        String nombreEvaluacion = solicitud.nombre() == null ? "" : solicitud.nombre().strip();
-        if (nombreEvaluacion.isEmpty()) {
-            nombreEvaluacion = "Evaluación de " + puesto.getNombre();
-            if (nombreEvaluacion.length() > 150) nombreEvaluacion = nombreEvaluacion.substring(0, 150);
-        }
-        if (nombreEvaluacion.length() > 150) throw new IllegalArgumentException("El nombre de la evaluación admite hasta 150 caracteres.");
-        String descripcion = solicitud.descripcion() == null ? "" : solicitud.descripcion().strip();
-        if (descripcion.length() > 2000) throw new IllegalArgumentException("La descripción de la evaluación admite hasta 2000 caracteres.");
         var evaluacion = new Evaluacion(nombreEvaluacion, descripcion.isEmpty() ? null : descripcion,
                 LocalDateTime.now(), puesto);
         Map<Integer, String> clavesPorCandidato = solicitud.candidatos().stream()
