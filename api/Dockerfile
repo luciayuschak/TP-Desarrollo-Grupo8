@@ -5,7 +5,7 @@ RUN mvn -B -ntp dependency:go-offline
 COPY src ./src
 
 FROM fuentes AS compilacion
-RUN DAO_INTEGRACION=false mvn -B -ntp clean verify
+RUN mvn -B -ntp clean verify
 
 FROM eclipse-temurin:25-jre
 WORKDIR /app

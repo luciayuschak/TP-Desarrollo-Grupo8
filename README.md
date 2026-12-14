@@ -16,7 +16,7 @@ docker compose config --quiet
 docker compose up -d --build --wait
 ```
 
-La primera ejecución requiere conexión a Internet para descargar las imágenes y dependencias. Los puertos locales 3000 y 8080 deben estar disponibles. Docker inicia PostgreSQL, el backend y el frontend, en ese orden. En la primera instalación de la base ejecuta `api/db/01_creacion_bdd.sql` y `api/db/02_poblar_bdd.sql` automáticamente.
+La primera ejecución requiere conexión a Internet para descargar las imágenes y dependencias. Los puertos locales 3000 y 8080 deben estar disponibles. Docker Compose inicia tres contenedores: PostgreSQL almacena los datos en un volumen persistente, el backend se conecta a PostgreSQL mediante la red interna de Compose y el frontend consume la API desde el navegador. Los archivos Dockerfile construyen las imágenes del backend y del frontend; `compose.yaml` configura los servicios, sus puertos y el orden de inicio. En la primera instalación de la base ejecuta `api/db/01_creacion_bdd.sql` y `api/db/02_poblar_bdd.sql` automáticamente.
 
 Para verificar los servicios:
 
@@ -26,7 +26,7 @@ docker compose ps
 
 Acceder desde el navegador a **http://localhost:3000**. El backend estará disponible en http://localhost:8080. La base de datos de Docker es independiente de una instalación local de PostgreSQL.
 
-Para consultar los registros o detener el sistema:
+Para consultar los registros o detener el sistema (ejecutar cada comando por separado):
 
 ```bash
 docker compose logs --tail=100 db api frontend
@@ -66,7 +66,7 @@ psql -h localhost -p 5432 -U postgres -d deso -v ON_ERROR_STOP=1 -f api/db/01_cr
 psql -h localhost -p 5432 -U postgres -d deso -v ON_ERROR_STOP=1 -f api/db/02_poblar_bdd.sql
 ```
 
-**Importante:** utilizar estos dos scripts para una instalación nueva. No ejecutar los scripts anteriores de cada CU después de ellos. Si la base ya contiene el esquema definitivo, no volver a ejecutar el script de creación. El backend no crea ni modifica las tablas automáticamente.
+**Importante:** los únicos scripts de instalación manual son `01_creacion_bdd.sql` y `02_poblar_bdd.sql`, en ese orden. Si la base ya contiene el esquema definitivo, no volver a ejecutar el script de creación. El backend no crea ni modifica las tablas automáticamente.
 
 ## 4. Ejecución del backend
 
@@ -105,7 +105,7 @@ Consultor de demostración:
 
 Candidato de demostración para completar un cuestionario (CU26): tipo DNI, documento `40260026`, clave `PRUEBA12`. Con el segundo script también se puede utilizar el DNI `99000005` con la misma clave. Los accesos están sujetos al vencimiento, la cantidad máxima de ingresos y el estado del cuestionario. Si ya no se encuentran disponibles, generar una nueva evaluación y utilizar las claves de la planilla Excel.
 
-Para probar la importación (CU06), utilizar `api/db/ejemplos/demo_final_importacion.csv` o preparar un CSV UTF-8 separado por punto y coma con los encabezados indicados en la pantalla. El número de candidato identifica registros existentes, que pueden ser actualizados o dados de baja lógicamente. Utilizar números y documentos libres para realizar altas de prueba.
+Para probar la importación (CU06), utilizar `api/db/ejemplos/demo_final_importacion.csv`. En esa misma carpeta, `cu06_candidatos.csv` y `cu06_candidatos_actualizacion.csv` permiten probar el alta y luego la actualización y baja. También se puede preparar un CSV UTF-8 separado por punto y coma con los encabezados indicados en la pantalla. El número de candidato identifica registros existentes, que pueden ser actualizados o dados de baja lógicamente. Utilizar números y documentos libres para realizar altas de prueba.
 
 Las credenciales y datos suministrados son exclusivamente de demostración local. Para un directorio LDAP real, configurar `LDAP_DEMO=false`, `LDAP_URL` (ldaps://), `LDAP_BASE_CONSULTORES` y `LDAP_ATRIBUTO_USUARIO`. No incluir credenciales reales en el repositorio.
 
@@ -131,7 +131,7 @@ También se pueden ejecutar las pruebas del backend sin instalar Maven, desde la
 docker compose -f compose.test.yaml run --rm --build pruebas
 ```
 
-El resultado y el informe de JaCoCo se guardan en `reportes-docker/`. Este comando ejecuta las pruebas unitarias; no requiere una base de datos ni ejecuta pruebas de integración eliminadas del proyecto. El build normal de Docker también ejecuta `mvn clean verify` y las pruebas JavaScript.
+El resultado y el informe de JaCoCo se guardan en `reportes-docker/`. Las pruebas unitarias utilizan Mockito y no requieren una base de datos. El build normal de Docker también ejecuta `mvn clean verify` y las pruebas JavaScript.
 
 ## 8. Endpoints de ejemplo
 

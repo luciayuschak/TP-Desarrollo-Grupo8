@@ -62,7 +62,6 @@ public class CandidatoControlador {
                                             @RequestParam("operacion") String operacion, HttpSession sesion) {
         ControlImportacion control;
         synchronized (sesion) {
-            // No se puede reemplazar una operación mientras se está iniciando.
             control = control(sesion, operacion);
             control.iniciar();
         }

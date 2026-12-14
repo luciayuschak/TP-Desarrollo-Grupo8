@@ -1,12 +1,3 @@
--- DESO 2026 - Grupo 8
--- 02_poblar_bdd.sql
--- Ejecutar despues de 01_creacion_bdd.sql o sobre el esquema final ya instalado.
--- No ejecutar 01_creacion_bdd.sql sobre una base existente.
--- Carga adicional: 2 empresas, 3 puestos, 4 competencias, 8 factores,
--- 32 preguntas, 10 candidatos, 1 evaluacion y 8 cuestionarios.
--- PostgreSQL / deso. Ejecutar sobre el esquema FINAL ya migrado, con la aplicación detenida.
--- Datos ficticios, adicionales a los existentes. No borra ni sobrescribe registros.
--- Repetir no reinicia el progreso. Los candidatos de la carga se identifican con 910001..910010.
 BEGIN;
 SET LOCAL search_path TO public;
 SET LOCAL TIME ZONE 'America/Argentina/Cordoba';
@@ -44,7 +35,6 @@ DECLARE
     accesos integer;
     completo boolean;
     ahora timestamp := LOCALTIMESTAMP;
-    -- Hash PBKDF2 de PRUEBA12, utilizado exclusivamente en datos ficticios.
     hash_demo constant text := 'PBKDF2WithHmacSHA256:160000:tSAG7yYc9lGNnKeH7x8cXA==:9Ukjcfb2W9gZ723dDQpVkTr2ISgsdVPJKDd34GpAv4s=';
 BEGIN
     IF NOT EXISTS (SELECT 1 FROM information_schema.columns
@@ -53,7 +43,7 @@ BEGIN
        OR EXISTS (SELECT 1 FROM information_schema.columns
                    WHERE table_schema='public' AND table_name='pregunta_por_cuestionario'
                      AND column_name='ponderacion_obtenida') THEN
-        RAISE EXCEPTION 'Esquema no actualizado: instalar 01_creacion_bdd.sql en una base nueva o completar las migraciones en la base existente.';
+        RAISE EXCEPTION 'El esquema no es compatible. Utilizar una base creada con 01_creacion_bdd.sql.';
     END IF;
     IF EXISTS (SELECT 1 FROM empresa WHERE nombre='DEMO FINAL - TECNOLOGIA') THEN
         IF (SELECT count(*) FROM puesto WHERE codigo IN (9101,9102,9103)
@@ -62,7 +52,6 @@ BEGIN
                 WHERE c.nro_candidato BETWEEN 910001 AND 910010
                   AND u.documento = (99000000 + c.nro_candidato - 910000)::text) = 10
            AND EXISTS (SELECT 1 FROM evaluacion WHERE codigo_puesto=9101 AND nombre='DEMO FINAL - EVALUACION MIXTA') THEN
-            RAISE NOTICE 'La carga DEMO FINAL ya existe. No se modifica ningún dato ni progreso.';
             RETURN;
         END IF;
         RAISE EXCEPTION 'Hay datos DEMO FINAL parciales o modificados. No se sobrescribe nada.';
@@ -78,7 +67,6 @@ BEGIN
         RAISE EXCEPTION 'Colisión con datos reservados para DEMO FINAL. No se modificó la base.';
     END IF;
 
-    -- Los seeds previos pueden haber utilizado identificadores explícitos. Sincronizar sin retroceder.
     FOR r IN SELECT * FROM (VALUES
         ('empresa','id_empresa'),('competencia','id_competencia'),('factor','id_factor'),
         ('tipo_respuesta','id_tipo_respuesta'),('item_respuesta','id_item_respuesta'),
@@ -129,8 +117,6 @@ BEGIN
     INSERT INTO item_respuesta(id_tipo_respuesta,orden,descripcion) VALUES
        (tipo_frecuencia,1,'NUNCA'),(tipo_frecuencia,2,'A VECES'),(tipo_frecuencia,3,'SIEMPRE');
 
-    -- Cuatro preguntas por factor. Las ponderaciones suman exactamente 10.
-    -- En los factores actitudinales: 0/2/8 o 8/2/0, según la conducta.
     FOR r IN SELECT * FROM (VALUES
       (91101,1,'Una clase puede encapsular datos mediante atributos privados.',1,FALSE),
       (91101,2,'Una interfaz obliga a conocer la implementación concreta para invocar sus operaciones.',2,FALSE),
@@ -195,8 +181,6 @@ BEGIN
     SELECT array_agg(p.id_pregunta ORDER BY p.id_factor,p.nombre_pregunta) INTO preguntas_ids
     FROM pregunta p WHERE p.id_factor BETWEEN 91101 AND 91104 AND right(p.nombre_pregunta,1) IN ('1','2');
     IF cardinality(preguntas_ids) IS DISTINCT FROM 8 THEN RAISE EXCEPTION 'Se esperaban 8 preguntas para el cuestionario modelo.'; END IF;
-    -- 1 y 2 libres; 3 aprobado, 4 no alcanza mínimos, 5 activo, 6 en proceso,
-    -- 7 incompleto, 8 sin contestar, 9 activo vencido, 10 en proceso vencido.
     FOR n IN 3..10 LOOP
         estado := CASE n WHEN 3 THEN 'COMPLETO' WHEN 4 THEN 'COMPLETO' WHEN 5 THEN 'ACTIVO'
             WHEN 6 THEN 'EN_PROCESO' WHEN 7 THEN 'INCOMPLETO' WHEN 8 THEN 'SIN_CONTESTAR'
@@ -232,7 +216,6 @@ BEGIN
                 FROM pregunta_item_respuesta pr JOIN item_respuesta i USING(id_item_respuesta)
                 WHERE pr.id_pregunta=pregunta_actual;
                 IF completo THEN
-                    -- El candidato 4 falla colaboración; los demás responden correctamente los bloques completos.
                     UPDATE pregunta_por_cuestionario SET id_respuesta_seleccionada=(
                         SELECT o.id_item_respuesta FROM opcion_por_cuestionario o
                         WHERE o.id_pregunta_cuestionario=pregunta_id
@@ -251,7 +234,6 @@ BEGIN
         END IF;
     END LOOP;
 
-    -- Identificadores de competencias/factores introducidos explícitamente: ajustar sus secuencias otra vez.
     FOR r IN SELECT * FROM (VALUES ('competencia','id_competencia'),('factor','id_factor')) AS t(tabla,columna) LOOP
         secuencia := pg_get_serial_sequence(format('public.%I',r.tabla),r.columna)::regclass;
         EXECUTE format('SELECT MAX(%I) FROM public.%I',r.columna,r.tabla) INTO maximo;
@@ -260,7 +242,6 @@ BEGIN
             GREATEST(maximo+1,ultimo+CASE WHEN utilizada THEN 1 ELSE 0 END));
     END LOOP;
 
-    -- Verificaciones internas: abortar toda la transacción si hay inconsistencias.
     IF (SELECT count(*) FROM pregunta WHERE id_factor BETWEEN 91101 AND 91108)<>32
        OR EXISTS (SELECT p.id_pregunta FROM pregunta p LEFT JOIN pregunta_item_respuesta pr USING(id_pregunta)
           WHERE p.id_factor BETWEEN 91101 AND 91108 GROUP BY p.id_pregunta,p.id_tipo_respuesta
@@ -275,12 +256,10 @@ BEGIN
            WHERE q.id_evaluacion=evaluacion_id)<>4 THEN
         RAISE EXCEPTION 'La carga de demostración no superó las comprobaciones de integridad.';
     END IF;
-    RAISE NOTICE 'DEMO FINAL listo. Puestos 9101, 9102, 9103; candidatos 910001 a 910010.';
 END
 $demo$;
 COMMIT;
 
--- Resumen (también al volver a ejecutar sin modificar datos).
 SELECT c.nro_candidato,u.documento,u.apellido,u.nombre,q.estado_cuestionario,
        q.fecha_activacion,q.fecha_inicio,q.fecha_fin
 FROM public.candidato c JOIN public.usuario_sistema u USING(id_usuario)
