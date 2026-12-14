@@ -16,11 +16,11 @@ services:
         - CMD-SHELL
         - >-
           pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB" &&
-          [ "$$(PGPASSWORD="$$POSTGRES_PASSWORD" psql -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB" -Atqc "SELECT obj_description('public'::regnamespace, 'pg_namespace')")" = 'DESO Grupo 8: inicializacion Docker v1 completa' ]
+          [ "$$(PGPASSWORD="$$POSTGRES_PASSWORD" psql -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB" -v ON_ERROR_STOP=1 -Atqc "SELECT obj_description('public'::regnamespace, 'pg_namespace')")" = 'DESO Grupo 8: inicializacion Docker v2 completa' ]
       interval: 5s
       timeout: 5s
-      retries: 30
-      start_period: 15s
+      retries: 60
+      start_period: 30s
   api:
     build:
       context: ./api

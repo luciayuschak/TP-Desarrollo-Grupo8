@@ -5,6 +5,8 @@ Sistema de gestión de evaluaciones de perfiles.
 
 El proyecto se encuentra dividido en dos carpetas principales: `api` (backend Java con Spring Boot) y `frontend` (Next.js). La persistencia se realiza mediante DAO y PostgreSQL.
 
+Diagramas de diseño: [Diagrama de clases](diagramas/DiagramaDeClases.pdf), [Diagramas de secuencia](diagramas/DiagramasDeSecuencia.pdf) y [DER](diagramas/DER.pdf).
+
 ## 1. Ejecución con Docker
 
 Para ejecutar el sistema mediante Docker, instalar Docker Desktop (Windows o macOS) o Docker Engine con Docker Compose v2 (Linux). Iniciar Docker antes de ejecutar los comandos. No es necesario instalar Java, Maven, Node.js ni PostgreSQL por separado.
@@ -16,7 +18,7 @@ docker compose config --quiet
 docker compose up -d --build --wait
 ```
 
-La primera ejecución requiere conexión a Internet para descargar las imágenes y dependencias. Los puertos locales 3000 y 8080 deben estar disponibles. Docker Compose inicia tres contenedores: PostgreSQL almacena los datos en un volumen persistente, el backend se conecta a PostgreSQL mediante la red interna de Compose y el frontend consume la API desde el navegador. Los archivos Dockerfile construyen las imágenes del backend y del frontend; `compose.yaml` configura los servicios, sus puertos y el orden de inicio. En la primera instalación de la base ejecuta `api/db/01_creacion_bdd.sql` y `api/db/02_poblar_bdd.sql` automáticamente.
+La primera ejecución requiere conexión a Internet para descargar las imágenes y dependencias. Los puertos locales 3000 y 8080 deben estar disponibles. Docker Compose inicia tres contenedores: PostgreSQL almacena los datos en un volumen persistente, el backend se conecta a PostgreSQL mediante la red interna de Compose y el frontend consume la API desde el navegador. Los archivos Dockerfile construyen las imágenes del backend y del frontend; `compose.yaml` configura los servicios, sus puertos y el orden de inicio. En la primera instalación de la base, el archivo `docker/postgres/01-init.sql` ejecuta `api/db/01_creacion_bdd.sql` y luego `api/db/02_poblar_bdd.sql` automáticamente. Si alguno falla, la base no se declara saludable. El backend espera la inicialización completa de PostgreSQL y el frontend espera al backend.
 
 Para verificar los servicios:
 
@@ -33,7 +35,19 @@ docker compose logs --tail=100 db api frontend
 docker compose down
 ```
 
-`docker compose down` conserva los datos. Para volver a iniciar el sistema, repetir `docker compose up -d --build --wait`. Los scripts de creación y población solo se ejecutan automáticamente cuando el volumen de PostgreSQL está vacío. No se aplican migraciones automáticamente sobre un volumen existente.
+`docker compose down` conserva los datos. Para volver a iniciar el sistema, repetir `docker compose up -d --build --wait`. Los scripts de creación y población solo se ejecutan automáticamente cuando el volumen de PostgreSQL está vacío. No se aplican migraciones automáticamente sobre un volumen existente. La comprobación de salud de PostgreSQL requiere la marca de inicialización de los dos scripts definitivos (v2).
+
+Si se utilizó una configuración anterior de Docker o falló la inicialización inicial, no borrar datos que se quieran conservar. Para probar una instalación nueva en un volumen independiente, detener primero la ejecución anterior y usar otro nombre de proyecto:
+
+```bash
+docker compose down
+docker compose -p deso-grupo8-final up -d --build --wait
+docker compose -p deso-grupo8-final ps
+```
+
+Para consultar logs o detener esa instalación, utilizar el mismo parámetro `-p deso-grupo8-final`. Si un servicio no está saludable, ejecutar `docker compose logs --tail=100 db api frontend` (con `-p` si corresponde). No reiniciar la base eliminando el volumen sin revisar primero los registros.
+
+Opcionalmente, establecer `DESO_DB_PASSWORD` en un archivo `.env` en la raíz antes de la primera instalación. Cambiar ese valor después no modifica la contraseña que PostgreSQL ya almacenó.
 
 **Importante:** `docker compose down -v` elimina el volumen de la base de datos de Docker y todos sus datos. Utilizar únicamente si se desea reiniciar una base de demostración descartable o si se cuenta con un respaldo.
 
@@ -131,7 +145,7 @@ También se pueden ejecutar las pruebas del backend sin instalar Maven, desde la
 docker compose -f compose.test.yaml run --rm --build pruebas
 ```
 
-El resultado y el informe de JaCoCo se guardan en `reportes-docker/`. Las pruebas unitarias utilizan Mockito y no requieren una base de datos. El build normal de Docker también ejecuta `mvn clean verify` y las pruebas JavaScript.
+El informe JaCoCo se guarda en `reportes-docker/jacoco/index.html` y los resultados de Surefire en `reportes-docker/unitarias/`. El comando devuelve el resultado de Maven y conserva los informes generados incluso si alguna prueba falla. Las pruebas unitarias utilizan Mockito y no requieren una base de datos; esta composición no inicia PostgreSQL. El build normal de Docker también ejecuta `mvn clean verify` y las pruebas JavaScript.
 
 ## 8. Endpoints de ejemplo
 
@@ -214,7 +228,7 @@ Para finalizar, utilizar `codigoPuesto`, el arreglo `candidatos` completo devuel
 
 Consultar GET `/api/cuestionario/actual` y enviar POST `/api/cuestionario/iniciar` cuando el estado lo permita. Para responder o guardar un borrador, utilizar `numeroBloque` y `respuestas`, con los identificadores reales `idPreguntaCuestionario` e `idItem` devueltos en el bloque. Endpoints: POST `/api/cuestionario/responder` y POST `/api/cuestionario/borrador`.
 
-**CU28:** consultar GET `/api/orden-merito/puestos` y GET `/api/orden-merito/puestos/9101/evaluaciones`. Ejemplo de cuerpo para POST `/api/orden-merito/emitir`:
+**CU28:** consultar GET `/api/orden-merito/puestos?codigo=9101` y GET `/api/orden-merito/puestos/9101/evaluaciones`. Ejemplo de cuerpo para POST `/api/orden-merito/emitir`:
 
 ```json
 {"codigoPuesto":9101,"todas":true,"idsEvaluacion":[],"emitidoPor":"CONSULTOR"}

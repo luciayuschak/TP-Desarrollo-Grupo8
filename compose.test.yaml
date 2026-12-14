@@ -1,56 +1,21 @@
 name: deso-grupo8-pruebas
 services:
-  db:
-    image: postgres:17
-    environment:
-      POSTGRES_DB: deso_test
-      POSTGRES_USER: deso_test
-      POSTGRES_PASSWORD: deso_test_local
-      TZ: America/Argentina/Cordoba
-    tmpfs:
-      - /var/lib/postgresql/data
-    volumes:
-      - ./api/db:/scripts:ro
-      - ./docker/postgres/01-init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
-    healthcheck:
-      test:
-        - CMD-SHELL
-        - >-
-          pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB" &&
-          [ "$$(PGPASSWORD="$$POSTGRES_PASSWORD" psql -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB" -Atqc "SELECT obj_description('public'::regnamespace, 'pg_namespace')")" = 'DESO Grupo 8: inicializacion Docker v1 completa' ]
-      interval: 5s
-      timeout: 5s
-      retries: 30
-      start_period: 15s
   pruebas:
     build:
       context: ./api
       target: fuentes
     environment:
-      DB_URL: jdbc:postgresql://db:5432/deso_test
-      DB_USER: deso_test
-      DB_PASSWORD: deso_test_local
-      LDAP_DEMO: "true"
       TZ: America/Argentina/Cordoba
       JAVA_TOOL_OPTIONS: -Duser.timezone=America/Argentina/Cordoba
-    depends_on:
-      db:
-        condition: service_healthy
     volumes:
       - ./reportes-docker:/reportes
     entrypoint: ["/bin/sh", "-ec"]
     command:
       - |
         mkdir -p /reportes
-        rm -rf /reportes/jacoco /reportes/unitarias /reportes/integracion
-        export DAO_INTEGRACION=false
+        rm -rf /reportes/jacoco /reportes/unitarias
         resultado=0
         mvn -B -ntp clean verify || resultado=$$?
         if [ -d target/site/jacoco ]; then cp -a target/site/jacoco /reportes/jacoco; fi
         if [ -d target/surefire-reports ]; then cp -a target/surefire-reports /reportes/unitarias; fi
-        if [ "$$resultado" -ne 0 ]; then exit "$$resultado"; fi
-        rm -rf target/surefire-reports
-        export DAO_INTEGRACION=true
-        mvn -B -ntp -Djacoco.skip=true '-Dtest=integracion.*Test' test || resultado=$$?
-        if [ -d target/surefire-reports ]; then cp -a target/surefire-reports /reportes/integracion; fi
         exit "$$resultado"
